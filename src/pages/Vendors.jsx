@@ -63,6 +63,7 @@ export const Vendors = () => {
   const [payDate, setPayDate] = useState(todayStr);
   const [payAmount, setPayAmount] = useState('');
   const [payMode, setPayMode] = useState('');
+  const [payAddToExpense, setPayAddToExpense] = useState(''); // 'YES' | 'NO' | ''
   const [payNotes, setPayNotes] = useState('');
   const [isPaying, setIsPaying] = useState(false);
 
@@ -127,7 +128,8 @@ export const Vendors = () => {
     String(payAmount).trim() !== '' &&
     parsedPayAmount > 0 &&
     parsedPayAmount <= payMax &&
-    payMode
+    payMode &&
+    (payAddToExpense === 'YES' || payAddToExpense === 'NO')
   );
 
   const openAddVendorModal = () => {
@@ -180,6 +182,7 @@ export const Vendors = () => {
     setPayDate(todayStr);
     setPayAmount('');
     setPayMode('');
+    setPayAddToExpense('');
     setPayNotes('');
   };
 
@@ -193,6 +196,7 @@ export const Vendors = () => {
         date: payDate,
         amount: Number(payAmount).toFixed(2),
         payment_mode: payMode,
+        add_to_expense: payAddToExpense === 'YES',
         notes: payNotes.trim(),
       },
       currentUser
@@ -636,6 +640,34 @@ export const Vendors = () => {
                   </button>
                 ))}
               </div>
+            </div>
+
+            <div>
+              <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
+                Add to Daily Expense? *
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { value: 'YES', label: 'Yes — Add to Expense' },
+                  { value: 'NO', label: 'No — Ledger Only' },
+                ].map(opt => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setPayAddToExpense(opt.value)}
+                    className={`py-2 px-2 rounded-xl text-xs font-bold transition-all border ${
+                      payAddToExpense === opt.value
+                        ? 'bg-brand-primary/20 text-brand-primary border-brand-primary/35'
+                        : 'bg-white/3 border-dark-border text-gray-400 hover:text-gray-200'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[10px] text-gray-500 mt-1">
+                All vendor payments always record in Vendor Ledger &amp; Cash Flow Ledger. Choose Yes to also list in Daily Expenses.
+              </p>
             </div>
 
             <div>

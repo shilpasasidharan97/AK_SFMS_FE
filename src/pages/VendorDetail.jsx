@@ -82,6 +82,7 @@ export const VendorDetail = () => {
   const [pPayOption, setPPayOption] = useState(''); // FULL | PARTIAL | CREDIT
   const [pPartialAmount, setPPartialAmount] = useState('');
   const [pMode, setPMode] = useState('');
+  const [pAddToExpense, setPAddToExpense] = useState(''); // 'YES' | 'NO' | ''
   const [pNote, setPNote] = useState('');
   const [isSavingPurchase, setIsSavingPurchase] = useState(false);
 
@@ -90,6 +91,7 @@ export const VendorDetail = () => {
   const [payDate, setPayDate] = useState(todayStr);
   const [payAmount, setPayAmount] = useState('');
   const [payMode, setPayMode] = useState('');
+  const [payAddToExpense, setPayAddToExpense] = useState(''); // 'YES' | 'NO' | ''
   const [payNotes, setPayNotes] = useState('');
   const [isSavingPay, setIsSavingPay] = useState(false);
 
@@ -199,12 +201,13 @@ export const VendorDetail = () => {
     parsedPAmount > 0 &&
     pPayOption &&
     (pPayOption === 'CREDIT' ||
-      (pPayOption === 'FULL' && Boolean(pMode)) ||
+      (pPayOption === 'FULL' && Boolean(pMode) && (pAddToExpense === 'YES' || pAddToExpense === 'NO')) ||
       (pPayOption === 'PARTIAL' &&
         String(pPartialAmount).trim() !== '' &&
         parsedPartial > 0 &&
         parsedPartial < parsedPAmount &&
-        Boolean(pMode)))
+        Boolean(pMode) &&
+        (pAddToExpense === 'YES' || pAddToExpense === 'NO')))
   );
 
   // Validation: Record Payment
@@ -219,7 +222,8 @@ export const VendorDetail = () => {
     String(payAmount).trim() !== '' &&
     parsedPayAmount > 0 &&
     parsedPayAmount <= remainingBalance &&
-    payMode
+    payMode &&
+    (payAddToExpense === 'YES' || payAddToExpense === 'NO')
   );
 
   const openEditModal = () => {
@@ -259,6 +263,7 @@ export const VendorDetail = () => {
     setPPayOption('');
     setPPartialAmount('');
     setPMode('');
+    setPAddToExpense('');
     setPNote('');
     setIsPurchaseOpen(true);
   };
@@ -285,6 +290,7 @@ export const VendorDetail = () => {
         amount: parsedPAmount.toFixed(2),
         payment_mode: pPayOption === 'CREDIT' ? 'CREDIT' : pMode,
         initial_paid_amount: initialPaid.toFixed(2),
+        add_to_expense: pPayOption === 'CREDIT' ? false : pAddToExpense === 'YES',
         note: pNote.trim(),
       },
       currentUser
@@ -297,6 +303,7 @@ export const VendorDetail = () => {
     setPayDate(todayStr);
     setPayAmount('');
     setPayMode('');
+    setPayAddToExpense('');
     setPayNotes('');
     setIsPayOpen(true);
   };
@@ -311,6 +318,7 @@ export const VendorDetail = () => {
         date: payDate,
         amount: parsedPayAmount.toFixed(2),
         payment_mode: payMode,
+        add_to_expense: payAddToExpense === 'YES',
         notes: payNotes.trim(),
       },
       currentUser
@@ -598,6 +606,7 @@ export const VendorDetail = () => {
                       <tr className="border-b border-dark-border text-[10px] uppercase tracking-wider text-gray-400">
                         <th className="py-2.5 pr-3">Date</th>
                         <th className="py-2.5 pr-3">Payment Mode</th>
+                        <th className="py-2.5 pr-3">Expense Log</th>
                         <th className="py-2.5 pr-3">Notes</th>
                         <th className="py-2.5 pr-3 text-right">Amount Paid</th>
                         {isOwner && <th className="py-2.5 text-right">Action</th>}
@@ -618,6 +627,11 @@ export const VendorDetail = () => {
                               }`}
                             >
                               {PAYMENT_MODE_LABELS[pay.payment_mode] || pay.payment_mode}
+                            </span>
+                          </td>
+                          <td className="py-3 pr-3 whitespace-nowrap">
+                            <span className={`text-[10px] font-semibold ${pay.add_to_expense ? 'text-amber-400' : 'text-gray-400'}`}>
+                              {pay.add_to_expense ? 'In Expenses' : 'Ledger Only'}
                             </span>
                           </td>
                           <td className="py-3 pr-3 text-gray-300">{pay.notes || '—'}</td>
@@ -911,7 +925,10 @@ export const VendorDetail = () => {
                   onClick={() => {
                     setPPayOption(opt.value);
                     if (opt.value !== 'PARTIAL') setPPartialAmount('');
-                    if (opt.value === 'CREDIT') setPMode('');
+                    if (opt.value === 'CREDIT') {
+                      setPMode('');
+                      setPAddToExpense('');
+                    }
                   }}
                   className={`py-2 rounded-xl text-xs font-bold border transition-all ${
                     pPayOption === opt.value
@@ -955,27 +972,54 @@ export const VendorDetail = () => {
           )}
 
           {(pPayOption === 'FULL' || pPayOption === 'PARTIAL') && (
-            <div>
-              <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
-                Payment Mode *
-              </label>
-              <div className="grid grid-cols-3 gap-2">
-                {PAYMENT_MODES.map(mode => (
-                  <button
-                    key={mode.value}
-                    type="button"
-                    onClick={() => setPMode(mode.value)}
-                    className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all ${
-                      pMode === mode.value
-                        ? 'bg-brand-primary/20 text-brand-primary border-brand-primary/35'
-                        : 'bg-white/3 border-dark-border text-gray-400 hover:text-gray-200'
-                    }`}
-                  >
-                    {mode.label}
-                  </button>
-                ))}
+            <>
+              <div>
+                <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
+                  Payment Mode *
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {PAYMENT_MODES.map(mode => (
+                    <button
+                      key={mode.value}
+                      type="button"
+                      onClick={() => setPMode(mode.value)}
+                      className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all ${
+                        pMode === mode.value
+                          ? 'bg-brand-primary/20 text-brand-primary border-brand-primary/35'
+                          : 'bg-white/3 border-dark-border text-gray-400 hover:text-gray-200'
+                      }`}
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+
+              <div>
+                <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
+                  Add Paid Amount to Daily Expense? *
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { value: 'YES', label: 'Yes — Add to Expense' },
+                    { value: 'NO', label: 'No — Ledger Only' },
+                  ].map(opt => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setPAddToExpense(opt.value)}
+                      className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all ${
+                        pAddToExpense === opt.value
+                          ? 'bg-brand-primary/20 text-brand-primary border-brand-primary/35'
+                          : 'bg-white/3 border-dark-border text-gray-400 hover:text-gray-200'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
           )}
 
           <div>
@@ -1089,6 +1133,34 @@ export const VendorDetail = () => {
                 </button>
               ))}
             </div>
+          </div>
+
+          <div>
+            <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
+              Add to Daily Expense? *
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { value: 'YES', label: 'Yes — Add to Expense' },
+                { value: 'NO', label: 'No — Ledger Only' },
+              ].map(opt => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setPayAddToExpense(opt.value)}
+                  className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all ${
+                    payAddToExpense === opt.value
+                      ? 'bg-brand-primary/20 text-brand-primary border-brand-primary/35'
+                      : 'bg-white/3 border-dark-border text-gray-400 hover:text-gray-200'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-[10px] text-gray-500 mt-1">
+              All vendor payments always record in Vendor Ledger &amp; Cash Flow Ledger. Choose Yes to also list in Daily Expenses.
+            </p>
           </div>
 
           <div>

@@ -94,7 +94,7 @@ export const Dashboard = () => {
     : billingTotal -
       purchaseTotal -
       todayExpenses
-        .filter(e => !['Salaries', 'Vendor Payments'].includes(e.category_name || e.category))
+        .filter(e => !['Salaries', 'Vendor Payments', 'Purchases'].includes(e.category_name || e.category))
         .reduce((sum, e) => sum + Number(e.amount || 0), 0) -
       salariesTotal;
 

@@ -116,6 +116,7 @@ export const Expenses = () => {
             catName === 'Electricity' ? 'bg-amber-500/10 text-amber-400' :
             catName === 'Salaries' ? 'bg-emerald-500/10 text-emerald-400' :
             catName === 'Vendor Payments' ? 'bg-blue-500/15 text-blue-400' :
+            catName === 'Purchases' ? 'bg-cyan-500/15 text-cyan-400' :
             'bg-gray-500/15 text-gray-400'
           }`}>
             {catName}
@@ -166,6 +167,8 @@ export const Expenses = () => {
         <div>
           {row.vendor_payment ? (
             <span className="text-[10px] text-blue-400/80 italic">Vendor Ledger</span>
+          ) : row.purchase ? (
+            <span className="text-[10px] text-cyan-400/80 italic">Purchases Log</span>
           ) : isOwner ? (
             <button 
               onClick={() => {

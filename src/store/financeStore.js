@@ -144,17 +144,17 @@ export const useFinanceStore = create((set, get) => {
         get().logAudit(user, `Added ${purchaseData.type} purchase from ${name} (₹${purchaseData.amount})`, 'PurchaseEntry', response.data.id);
 
         // Reload data
-        await get().fetchPurchases();
-        if (user?.role === 'OWNER') {
-          await get().fetchLedger();
-        }
+        await Promise.all([
+          get().fetchPurchases(),
+          get().fetchExpenses(),
+          get().fetchCategories(),
+          user?.role === 'OWNER' ? get().fetchLedger() : Promise.resolve(),
+        ]);
         if (purchaseData.vendor || response.data.vendor) {
           const { usePartiesStore } = await import('./partiesStore');
           await Promise.all([
             usePartiesStore.getState().fetchVendors(),
             usePartiesStore.getState().fetchVendorPayments(),
-            get().fetchExpenses(),
-            get().fetchCategories(),
           ]);
         }
         get().setToast({ type: 'success', message: 'Purchase logged successfully' });
@@ -177,16 +177,16 @@ export const useFinanceStore = create((set, get) => {
         get().logAudit(user, `Deleted purchase entry: ${target?.description} (₹${target?.amount})`, 'PurchaseEntry', purchaseId);
 
         // Reload data
-        await get().fetchPurchases();
-        if (user?.role === 'OWNER') {
-          await get().fetchLedger();
-        }
+        await Promise.all([
+          get().fetchPurchases(),
+          get().fetchExpenses(),
+          user?.role === 'OWNER' ? get().fetchLedger() : Promise.resolve(),
+        ]);
         if (target?.vendor) {
           const { usePartiesStore } = await import('./partiesStore');
           await Promise.all([
             usePartiesStore.getState().fetchVendors(),
             usePartiesStore.getState().fetchVendorPayments(),
-            get().fetchExpenses(),
           ]);
         }
         get().setToast({ type: 'warning', message: 'Purchase record deleted' });
