@@ -102,8 +102,8 @@ export const Login = () => {
 
           <button 
             type="submit" 
-            disabled={isLoading}
-            className="w-full py-2.5 bg-gradient-to-r from-brand-primary to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white rounded-xl text-xs font-bold font-heading shadow-lg shadow-green-500/25 transition-all duration-300 transform active:scale-98 disabled:opacity-50 mt-4 flex items-center justify-center"
+            disabled={isLoading || !username.trim() || !password}
+            className="w-full py-2.5 bg-gradient-to-r from-brand-primary to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white rounded-xl text-xs font-bold font-heading shadow-lg shadow-green-500/25 transition-all duration-300 transform active:scale-98 disabled:opacity-45 disabled:cursor-not-allowed mt-4 flex items-center justify-center"
           >
             {isLoading ? 'Signing In...' : 'Sign In'}
           </button>

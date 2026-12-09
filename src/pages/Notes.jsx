@@ -33,9 +33,17 @@ export const Notes = () => {
   const [dueDate, setDueDate] = useState('');
 
   const openNewModal = () => {
-    setAssignedTo(assignees[0]?.name || currentUser?.name || currentUser?.username || '');
+    setAssignedTo('');
     setIsOpen(true);
   };
+
+  const isFormValid = Boolean(
+    title.trim() &&
+    noteDate &&
+    assignedTo &&
+    body.trim() &&
+    (!isReminder || dueDate)
+  );
 
   // Separating notes and reminders
   const pinnedNotes = useMemo(() => notes.filter(n => n.is_pinned), [notes]);
@@ -331,9 +339,9 @@ export const Notes = () => {
                 onChange={(e) => setAssignedTo(e.target.value)}
                 className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 text-white"
               >
-                {assignees.length === 0 && !assignedTo && (
-                  <option value="" disabled>No active users found</option>
-                )}
+                <option value="" disabled>
+                  {assignees.length === 0 ? 'No active users found' : 'Select assignee...'}
+                </option>
                 {assignedTo && !assignees.some(a => a.name === assignedTo) && (
                   <option value={assignedTo}>{assignedTo}</option>
                 )}
@@ -379,7 +387,8 @@ export const Notes = () => {
             </button>
             <button 
               type="submit"
-              className="px-5 py-2 bg-brand-primary hover:bg-green-600 text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
+              disabled={!isFormValid}
+              className="px-5 py-2 bg-brand-primary hover:bg-green-600 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-brand-primary text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
             >
               Save Record
             </button>

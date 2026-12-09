@@ -244,11 +244,12 @@ export const useStaffStore = create((set, get) => {
     },
 
     // 3. ADVANCE ACTIONS
-    giveAdvance: async (staffId, amount, reason, dateStr, monthlyDeduction, user) => {
+    giveAdvance: async (staffId, amount, reason, dateStr, monthlyDeduction, user, paymentMode = 'CASH') => {
       try {
         const response = await client.post('advances/', {
           staff_id: staffId,
           amount: Number(amount),
+          payment_mode: paymentMode,
           reason,
           given_on: dateStr,
           monthly_deduction: Number(monthlyDeduction)
@@ -296,13 +297,13 @@ export const useStaffStore = create((set, get) => {
       }
     },
 
-    disburseSalary: async (salaryId, paymentMode, notes, manualOverrideNet, user) => {
+    disburseSalary: async (salaryId, paymentMode, notes, payAmount, user) => {
       const payload = {
         payment_mode: paymentMode,
         notes
       };
-      if (manualOverrideNet !== undefined && manualOverrideNet !== '') {
-        payload.net = Number(manualOverrideNet);
+      if (payAmount !== undefined && payAmount !== '') {
+        payload.amount = Number(payAmount);
       }
 
       try {
@@ -310,17 +311,30 @@ export const useStaffStore = create((set, get) => {
         
         const targetSalary = get().salaries.find(s => s.id === salaryId);
         const staffName = get().staff.find(st => st.id === targetSalary?.staff_id)?.name || 'Staff Member';
+        const paidNow = Number(payAmount || response.data.amount_paid || 0);
+        const isPartial = !response.data.is_paid;
         
         // Audit log & reload
         const financeStore = useFinanceStore.getState();
-        financeStore.logAudit(user, `Disbursed salary of ₹${response.data.net} to ${staffName} for ${response.data.month}`, 'SalaryRecord', salaryId);
+        financeStore.logAudit(
+          user,
+          `${isPartial ? 'Recorded partial salary payout' : 'Disbursed salary'} of ₹${paidNow} (${paymentMode}) to ${staffName} for ${response.data.month}`,
+          'SalaryRecord',
+          salaryId
+        );
         
         await get().fetchSalaries();
         await get().fetchAdvances();
         await financeStore.fetchExpenses();
         await financeStore.fetchLedger();
         
-        financeStore.setToast({ type: 'success', message: `Disbursed salary to ${staffName}` });
+        financeStore.setToast({
+          type: 'success',
+          message: isPartial
+            ? `Recorded partial payout of ₹${paidNow.toLocaleString()} to ${staffName} (Bal: ₹${Number(response.data.remaining_amount || 0).toLocaleString()})`
+            : `Settled salary for ${staffName}`
+        });
+        return response.data;
       } catch (err) {
         console.error('Failed to disburse salary:', err);
         const financeStore = useFinanceStore.getState();
@@ -329,6 +343,7 @@ export const useStaffStore = create((set, get) => {
           errorMsg = err.response.data.detail || JSON.stringify(err.response.data);
         }
         financeStore.setToast({ type: 'error', message: errorMsg });
+        return null;
       }
     }
   };

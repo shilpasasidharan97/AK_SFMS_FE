@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { useStaffStore } from '../store/staffStore';
 import { EntryFormModal } from '../components/EntryFormModal';
-import { Users, UserPlus, Phone, Briefcase, Calendar, BadgeIndianRupee, ChevronRight, Clock, Pencil } from 'lucide-react';
+import { Users, UserPlus, Phone, Briefcase, Calendar, BadgeIndianRupee, ChevronRight, Clock, Pencil, Wallet } from 'lucide-react';
 
 const getTodayLocalStr = () => {
   const d = new Date();
@@ -12,11 +12,12 @@ const getTodayLocalStr = () => {
 
 export const StaffList = () => {
   const currentUser = useAuthStore(state => state.currentUser);
-  const { staff, designations, addStaff, updateStaff } = useStaffStore();
+  const { staff, designations, salaries, addStaff, updateStaff } = useStaffStore();
   const navigate = useNavigate();
 
   const [isOpen, setIsOpen] = useState(false);
   const [editingMember, setEditingMember] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Form states
   const [name, setName] = useState('');
@@ -29,11 +30,43 @@ export const StaffList = () => {
   const inactiveStaff = staff.filter(s => !s.is_active);
   const isOwner = currentUser?.role === 'OWNER';
 
+  // Compute cumulative unpaid / partially-paid salary balance per staff across all months
+  const pendingSalaryByStaff = useMemo(() => {
+    const map = {};
+    salaries.forEach(sal => {
+      if (sal.is_paid) return;
+      const rem = sal.remaining_amount !== undefined
+        ? Number(sal.remaining_amount)
+        : Math.max(0, Number(sal.net || 0) - Number(sal.amount_paid || 0));
+      if (rem <= 0) return;
+      if (!map[sal.staff_id]) {
+        map[sal.staff_id] = { totalDue: 0, monthsCount: 0 };
+      }
+      map[sal.staff_id].totalDue += rem;
+      map[sal.staff_id].monthsCount += 1;
+    });
+    return map;
+  }, [salaries]);
+
+  const totalSalaryDueAll = useMemo(
+    () => Object.values(pendingSalaryByStaff).reduce((sum, item) => sum + item.totalDue, 0),
+    [pendingSalaryByStaff]
+  );
+
+  const isFormValid = Boolean(
+    name.trim() &&
+    phone.trim() &&
+    String(hourlyRate).trim() !== '' &&
+    Number(hourlyRate) > 0 &&
+    designation &&
+    joinDate
+  );
+
   const openAddModal = () => {
     setEditingMember(null);
     setName('');
     setPhone('');
-    setDesignation(designations[0]?.name || '');
+    setDesignation('');
     setJoinDate(getTodayLocalStr());
     setHourlyRate('');
     setIsOpen(true);
@@ -44,7 +77,7 @@ export const StaffList = () => {
     setEditingMember(member);
     setName(member.name || '');
     setPhone(member.phone || '');
-    setDesignation(member.designation || designations[0]?.name || '');
+    setDesignation(member.designation || '');
     setJoinDate(member.join_date || getTodayLocalStr());
     setHourlyRate(String(member.hourly_rate ?? ''));
     setIsOpen(true);
@@ -52,9 +85,11 @@ export const StaffList = () => {
 
   const handleFormSubmit = async (e) => {
     e.preventDefault();
+    if (!isFormValid || isSubmitting) return;
+    setIsSubmitting(true);
     const payload = {
-      name,
-      phone,
+      name: name.trim(),
+      phone: phone.trim(),
       designation,
       join_date: joinDate,
       hourly_rate: Number(hourlyRate),
@@ -64,6 +99,7 @@ export const StaffList = () => {
       ? await updateStaff(editingMember.id, payload, currentUser)
       : await addStaff(payload, currentUser);
 
+    setIsSubmitting(false);
     if (result) {
       setIsOpen(false);
       setEditingMember(null);
@@ -90,7 +126,7 @@ export const StaffList = () => {
       </div>
 
       {/* Overview Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-glass border border-dark-border rounded-2xl p-5 flex items-center justify-between">
           <div>
             <span className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">Total Registers</span>
@@ -118,11 +154,24 @@ export const StaffList = () => {
             <Users className="w-6 h-6" />
           </div>
         </div>
+        <div className="bg-glass border border-amber-500/20 rounded-2xl p-5 flex items-center justify-between">
+          <div>
+            <span className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">Total Salary Payable</span>
+            <h3 className={`text-2xl font-bold font-heading mt-1.5 ${totalSalaryDueAll > 0 ? 'text-amber-400' : 'text-brand-success'}`}>
+              ₹{totalSalaryDueAll.toLocaleString()}
+            </h3>
+          </div>
+          <div className="p-3 bg-amber-500/10 rounded-2xl text-amber-400">
+            <Wallet className="w-6 h-6" />
+          </div>
+        </div>
       </div>
 
       {/* Staff Directory Cards Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {staff.map(member => (
+        {staff.map(member => {
+          const dueInfo = pendingSalaryByStaff[member.id] || { totalDue: 0, monthsCount: 0 };
+          return (
           <div 
             key={member.id}
             onClick={() => navigate(`/staff/${member.id}`)}
@@ -188,10 +237,28 @@ export const StaffList = () => {
                     <span>{Number(member.full_day_hours || 12)}h Full / {Number(member.half_day_hours || 6)}h Half</span>
                   </span>
                 </div>
+
+                <div className="pt-2 mt-2 border-t border-white/5 flex items-center justify-between text-xs">
+                  <span className="text-gray-400 flex items-center gap-1.5">
+                    <Wallet className={`w-3.5 h-3.5 ${dueInfo.totalDue > 0 ? 'text-amber-400' : 'text-brand-success'}`} />
+                    <span>Total Salary Due</span>
+                  </span>
+                  {dueInfo.totalDue > 0 ? (
+                    <span className="font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2.5 py-0.5 rounded-full text-[11px]">
+                      ₹{dueInfo.totalDue.toLocaleString()}
+                      <span className="font-normal text-[10px] text-amber-300/80 ml-1">
+                        ({dueInfo.monthsCount} {dueInfo.monthsCount === 1 ? 'month' : 'months'})
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="font-semibold text-brand-success text-[11px]">₹0 (Settled)</span>
+                  )}
+                </div>
               </div>
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Add / Edit Staff Modal */}
@@ -250,9 +317,9 @@ export const StaffList = () => {
                 onChange={(e) => setDesignation(e.target.value)}
                 className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 text-white"
               >
-                {designations.length === 0 && !designation && (
-                  <option value="" disabled>No designations (add in Super Admin)</option>
-                )}
+                <option value="" disabled>
+                  {designations.length === 0 ? 'No designations (add in Super Admin)' : 'Select designation...'}
+                </option>
                 {designation && !designations.some(d => d.name === designation) && (
                   <option value={designation}>{designation}</option>
                 )}
@@ -283,9 +350,10 @@ export const StaffList = () => {
             </button>
             <button 
               type="submit"
-              className="px-5 py-2 bg-brand-primary hover:bg-green-600 text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
+              disabled={!isFormValid || isSubmitting}
+              className="px-5 py-2 bg-brand-primary hover:bg-green-600 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-brand-primary text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
             >
-              {editingMember ? 'Save Changes' : 'Create Profile'}
+              {isSubmitting ? 'Saving...' : editingMember ? 'Save Changes' : 'Create Profile'}
             </button>
           </div>
         </form>

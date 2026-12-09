@@ -214,8 +214,8 @@ export const Topbar = () => {
               </button>
               <button 
                 type="submit"
-                disabled={isSubmitting}
-                className="px-5 py-2 bg-brand-primary hover:bg-green-600 disabled:opacity-50 text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
+                disabled={isSubmitting || !usernameInput.trim() || !passwordInput}
+                className="px-5 py-2 bg-brand-primary hover:bg-green-600 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-brand-primary text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
               >
                 {isSubmitting ? 'Verifying...' : 'Authenticate & Switch'}
               </button>

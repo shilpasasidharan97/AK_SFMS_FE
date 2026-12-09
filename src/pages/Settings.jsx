@@ -16,7 +16,7 @@ export const Settings = () => {
   const [uName, setUName] = useState('');
   const [uUsername, setUUsername] = useState('');
   const [uEmail, setUEmail] = useState('');
-  const [uRole, setURole] = useState('MANAGER');
+  const [uRole, setURole] = useState('');
   const [uPassword, setUPassword] = useState('');
 
   // Category form states
@@ -94,6 +94,18 @@ export const Settings = () => {
     );
   }
 
+  const isUserFormValid = Boolean(
+    uName.trim() &&
+    uUsername.trim() &&
+    uEmail.trim() &&
+    uRole
+  );
+
+  const isCategoryFormValid = Boolean(
+    catName.trim() &&
+    (!catIsFixed || (String(catAmount).trim() !== '' && Number(catAmount) > 0))
+  );
+
   const handleUserSubmit = (e) => {
     e.preventDefault();
     createUser(uName, uUsername, uEmail, uRole, uPassword);
@@ -101,6 +113,7 @@ export const Settings = () => {
     setUName('');
     setUUsername('');
     setUEmail('');
+    setURole('');
     setUPassword('');
   };
 
@@ -304,10 +317,12 @@ export const Settings = () => {
           <div>
             <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Account Role</label>
             <select 
+              required
               value={uRole}
               onChange={(e) => setURole(e.target.value)}
               className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 text-white"
             >
+              <option value="" disabled>Select role...</option>
               <option value="OWNER">Owner / Admin</option>
               <option value="MANAGER">Manager</option>
               <option value="STAFF">Staff</option>
@@ -343,7 +358,8 @@ export const Settings = () => {
             </button>
             <button 
               type="submit"
-              className="px-5 py-2 bg-brand-primary hover:bg-green-600 text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
+              disabled={!isUserFormValid}
+              className="px-5 py-2 bg-brand-primary hover:bg-green-600 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-brand-primary text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
             >
               Log Account Entry
             </button>
@@ -408,7 +424,8 @@ export const Settings = () => {
             </button>
             <button 
               type="submit"
-              className="px-5 py-2 bg-brand-primary hover:bg-green-600 text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
+              disabled={!isCategoryFormValid}
+              className="px-5 py-2 bg-brand-primary hover:bg-green-600 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-brand-primary text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
             >
               Save Category Code
             </button>

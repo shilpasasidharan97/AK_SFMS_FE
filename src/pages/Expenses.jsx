@@ -46,10 +46,17 @@ export const Expenses = () => {
     return result;
   }, [expenses, selectedCategory, minAmount, maxAmount]);
 
+  const isFormValid = Boolean(
+    date &&
+    String(amount).trim() !== '' &&
+    Number(amount) > 0 &&
+    categoryName &&
+    paidTo.trim()
+  );
+
   const handleOpenForm = () => {
     setDate(new Date().toISOString().split('T')[0]);
-    // Set default category to first active category or Miscellaneous
-    setCategoryName(categories[0]?.name || 'Miscellaneous');
+    setCategoryName('');
     setAmount('');
     setPaidTo('');
     setNote('');
@@ -287,10 +294,14 @@ export const Expenses = () => {
             <div>
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Category</label>
               <select 
+                required
                 value={categoryName}
                 onChange={(e) => setCategoryName(e.target.value)}
                 className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 text-white"
               >
+                <option value="" disabled>
+                  {categories.length === 0 ? 'No categories configured' : 'Select category...'}
+                </option>
                 {categories.map(c => (
                   <option key={c.id} value={c.name}>{c.name}</option>
                 ))}
@@ -356,7 +367,8 @@ export const Expenses = () => {
             </button>
             <button 
               type="submit"
-              className="px-5 py-2 bg-brand-primary hover:bg-green-600 text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
+              disabled={!isFormValid}
+              className="px-5 py-2 bg-brand-primary hover:bg-green-600 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-brand-primary text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
             >
               Save Expense
             </button>

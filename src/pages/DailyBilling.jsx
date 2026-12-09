@@ -42,6 +42,16 @@ export const DailyBilling = () => {
     setIsOpen(true);
   };
 
+  const isFormValid = Boolean(
+    formDate &&
+    String(totalBills).trim() !== '' &&
+    Number(totalBills) >= 0 &&
+    String(cashAmount).trim() !== '' &&
+    Number(cashAmount) >= 0 &&
+    String(gpayAmount).trim() !== '' &&
+    Number(gpayAmount) >= 0
+  );
+
   const handleFormSubmit = (e) => {
     e.preventDefault();
     
@@ -267,7 +277,8 @@ export const DailyBilling = () => {
             </button>
             <button 
               type="submit"
-              className="px-5 py-2 bg-brand-primary hover:bg-green-600 text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
+              disabled={!isFormValid}
+              className="px-5 py-2 bg-brand-primary hover:bg-green-600 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-brand-primary text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
             >
               Save Record
             </button>

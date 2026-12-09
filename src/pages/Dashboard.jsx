@@ -45,9 +45,25 @@ export const Dashboard = () => {
   const quickCategoryOptions = quickExpenseCategories.length > 0 ? quickExpenseCategories : categories;
 
   const openQuickExpenseModal = () => {
-    setExpCategory(quickCategoryOptions[0]?.name || '');
+    setExpCategory('');
     setShowQuickExpense(true);
   };
+
+  const isQuickExpenseValid = Boolean(
+    expCategory &&
+    String(expAmount).trim() !== '' &&
+    Number(expAmount) > 0 &&
+    expPaidTo.trim()
+  );
+
+  const isCashierFormValid = Boolean(
+    String(totalBills).trim() !== '' &&
+    Number(totalBills) >= 0 &&
+    String(cashAmount).trim() !== '' &&
+    Number(cashAmount) >= 0 &&
+    String(gpayAmount).trim() !== '' &&
+    Number(gpayAmount) >= 0
+  );
 
   if (!currentUser) return null;
   const role = currentUser.role;
@@ -391,9 +407,9 @@ export const Dashboard = () => {
                   onChange={(e) => setExpCategory(e.target.value)}
                   className="w-full text-xs bg-glass-input rounded-xl px-3 py-2 text-white"
                 >
-                  {quickCategoryOptions.length === 0 && (
-                    <option value="" disabled>No quick categories configured</option>
-                  )}
+                  <option value="" disabled>
+                    {quickCategoryOptions.length === 0 ? 'No quick categories configured' : 'Select category...'}
+                  </option>
                   {quickCategoryOptions.map(cat => (
                     <option key={cat.id} value={cat.name}>{cat.name}</option>
                   ))}
@@ -444,7 +460,8 @@ export const Dashboard = () => {
                 </button>
                 <button 
                   type="submit" 
-                  className="px-4 py-1.5 bg-brand-primary hover:bg-violet-600 text-xs text-white font-bold rounded-lg"
+                  disabled={!isQuickExpenseValid}
+                  className="px-4 py-1.5 bg-brand-primary hover:bg-violet-600 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-brand-primary text-xs text-white font-bold rounded-lg"
                 >
                   Save Expense
                 </button>
@@ -553,7 +570,8 @@ export const Dashboard = () => {
 
             <button 
               type="submit"
-              className="w-full py-2.5 bg-brand-primary hover:bg-green-600 text-white rounded-xl text-xs font-bold font-heading shadow-lg shadow-green-500/20 transition-all duration-200"
+              disabled={!isCashierFormValid}
+              className="w-full py-2.5 bg-brand-primary hover:bg-green-600 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-brand-primary text-white rounded-xl text-xs font-bold font-heading shadow-lg shadow-green-500/20 transition-all duration-200"
             >
               {todayBilling ? 'Update Entries' : 'Submit Today\'s Total'}
             </button>

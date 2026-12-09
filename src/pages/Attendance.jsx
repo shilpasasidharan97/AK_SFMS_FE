@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { useAuthStore } from '../store/authStore';
 import { useStaffStore } from '../store/staffStore';
 import {
@@ -29,7 +29,9 @@ export const Attendance = () => {
   const currentUser = useAuthStore(state => state.currentUser);
   const { staff, attendance, saveBulkAttendance, approveAttendance, rejectAttendance } = useStaffStore();
 
-  const [date, setDate] = useState(getTodayLocalStr);
+  const todayStr = getTodayLocalStr();
+  const [date, setDate] = useState(todayStr);
+  const dateInputRef = useRef(null);
   // Draft overrides keyed by `${date}:${staff_id}` -> { status, hours_worked }
   const [draftEdits, setDraftEdits] = useState({});
   const [isSaving, setIsSaving] = useState(false);
@@ -79,9 +81,9 @@ export const Attendance = () => {
       const key = `${date}:${member.id}`;
       const draft = draftEdits[key];
 
-      // Determine base status & hours from DB record (show proposed values if pending edit)
-      let baseStatus = 'PRESENT';
-      let baseHours = fullHrs;
+      // Determine base status & hours from DB record (leave unselected for unmarked rows)
+      let baseStatus = '';
+      let baseHours = '';
       if (rec) {
         if (rec.approval_status === 'PENDING_EDIT' && rec.pending_status) {
           baseStatus = rec.pending_status;
@@ -121,22 +123,23 @@ export const Attendance = () => {
   };
 
   const handleStatusPreset = (row, nextStatus) => {
-    let nextHours = row.hours_worked;
+    let nextHours = '';
     if (nextStatus === 'PRESENT') {
       nextHours = row.full_day_hours;
     } else if (nextStatus === 'HALF') {
       nextHours = row.half_day_hours;
     } else if (nextStatus === 'ABSENT' || nextStatus === 'LEAVE') {
       nextHours = 0;
-    } else if (nextStatus === 'CUSTOM' && Number(row.hours_worked) === 0) {
-      nextHours = row.full_day_hours;
+    } else if (nextStatus === 'CUSTOM') {
+      // Do not prefill a default value; user must enter custom hours explicitly
+      nextHours = '';
     }
     setRowDraft(row.staff_id, nextStatus, nextHours);
   };
 
   const handleHoursChange = (row, rawVal) => {
     if (rawVal === '') {
-      setRowDraft(row.staff_id, 'CUSTOM', '');
+      setRowDraft(row.staff_id, row.status === 'CUSTOM' ? 'CUSTOM' : '', '');
       return;
     }
     let val = Number(rawVal);
@@ -147,9 +150,9 @@ export const Attendance = () => {
     let derivedStatus = 'CUSTOM';
     if (val === 0) {
       derivedStatus = row.status === 'LEAVE' ? 'LEAVE' : 'ABSENT';
-    } else if (val === row.full_day_hours) {
+    } else if (val === row.full_day_hours && row.status !== 'CUSTOM') {
       derivedStatus = 'PRESENT';
-    } else if (val === row.half_day_hours) {
+    } else if (val === row.half_day_hours && row.status !== 'CUSTOM') {
       derivedStatus = 'HALF';
     }
 
@@ -157,10 +160,24 @@ export const Attendance = () => {
   };
 
   const handleStepHours = (row, delta) => {
+    if (row.hours_worked === '' && delta < 0) return;
     const current = Number(row.hours_worked || 0);
     const next = Math.min(24, Math.max(0, Math.round((current + delta) * 2) / 2));
     handleHoursChange(row, next);
   };
+
+  const isRowValid = (row) => {
+    if (!row.status) return false;
+    if (row.status === 'ABSENT' || row.status === 'LEAVE') return true;
+    return row.hours_worked !== '' && !Number.isNaN(Number(row.hours_worked)) && Number(row.hours_worked) > 0 && Number(row.hours_worked) <= 24;
+  };
+
+  const incompleteCount = useMemo(
+    () => gridData.filter(r => !isRowValid(r)).length,
+    [gridData]
+  );
+
+  const isAllRowsValid = gridData.length > 0 && incompleteCount === 0;
 
   const clearDateDrafts = (targetDate) => {
     setDraftEdits(prev => {
@@ -173,7 +190,7 @@ export const Attendance = () => {
   };
 
   const handleSave = async () => {
-    if (gridData.length === 0) return;
+    if (!isAllRowsValid || isSaving) return;
     setIsSaving(true);
     const payload = gridData.map(r => ({
       staff_id: r.staff_id,
@@ -219,13 +236,30 @@ export const Attendance = () => {
         </div>
 
         {/* Date Selector */}
-        <div className="flex items-center gap-2.5 bg-glass border border-dark-border px-3 py-1.5 rounded-xl text-xs">
-          <Calendar className="w-4 h-4 text-brand-primary" />
+        <div
+          onClick={() => {
+            dateInputRef.current?.focus();
+            dateInputRef.current?.showPicker?.();
+          }}
+          className="flex items-center gap-2.5 bg-glass border border-dark-border hover:border-brand-primary/40 px-3 py-1.5 rounded-xl text-xs cursor-pointer transition-colors"
+        >
+          <Calendar className="w-4 h-4 text-brand-primary pointer-events-none" />
           <input
+            ref={dateInputRef}
             type="date"
             value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="bg-transparent border-0 text-white font-semibold font-sans focus:outline-none"
+            max={todayStr}
+            onClick={(e) => {
+              e.stopPropagation();
+              e.currentTarget.showPicker?.();
+            }}
+            onChange={(e) => {
+              const val = e.target.value;
+              if (val && val <= todayStr) {
+                setDate(val);
+              }
+            }}
+            className="bg-transparent border-0 text-white font-semibold font-sans focus:outline-none cursor-pointer"
           />
         </div>
       </div>
@@ -415,9 +449,14 @@ export const Attendance = () => {
                             min="0"
                             max="24"
                             step="0.5"
+                            placeholder={row.status === 'CUSTOM' ? 'Hrs' : '—'}
                             value={isZeroStatus ? 0 : row.hours_worked}
                             onChange={(e) => handleHoursChange(row, e.target.value)}
-                            className="w-full text-center text-xs font-bold bg-glass-input rounded-lg px-2 py-1.5 text-white"
+                            className={`w-full text-center text-xs font-bold bg-glass-input rounded-lg px-2 py-1.5 text-white ${
+                              row.status === 'CUSTOM' && row.hours_worked === ''
+                                ? 'border-cyan-500/70 ring-1 ring-cyan-500/40'
+                                : ''
+                            }`}
                           />
                         </div>
                         <button
@@ -434,7 +473,7 @@ export const Attendance = () => {
 
                     {/* Estimated Pay */}
                     <td className="px-4 py-4 text-right font-bold text-white">
-                      ₹{estPay.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                      {row.status ? `₹${estPay.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : <span className="text-gray-500 font-normal">—</span>}
                     </td>
                   </tr>
                 );
@@ -463,7 +502,12 @@ export const Attendance = () => {
               <span className="text-gray-400">Day Wage Est.:</span>
               <span className="font-bold text-brand-success">₹{totalDayWages.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
             </div>
-            {isOwner && dayApprovalSummary === 'APPROVED' && (
+            {incompleteCount > 0 && (
+              <span className="text-amber-400 font-semibold text-[11px]">
+                Select status &amp; hours for {incompleteCount} remaining staff member{incompleteCount > 1 ? 's' : ''}
+              </span>
+            )}
+            {isOwner && dayApprovalSummary === 'APPROVED' && incompleteCount === 0 && (
               <span className="text-brand-success font-semibold text-[11px] flex items-center gap-1">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>Approved (Admin can edit anytime)</span>
@@ -486,8 +530,8 @@ export const Attendance = () => {
             <button
               type="button"
               onClick={handleSave}
-              disabled={isSaving || gridData.length === 0}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold font-heading shadow-md bg-brand-primary hover:bg-green-600 disabled:opacity-50 text-white transition-all duration-200"
+              disabled={!isAllRowsValid || isSaving}
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold font-heading shadow-md bg-brand-primary hover:bg-green-600 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-brand-primary text-white transition-all duration-200"
             >
               <Save className="w-4 h-4" />
               <span>

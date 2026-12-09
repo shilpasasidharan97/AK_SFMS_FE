@@ -23,6 +23,12 @@
     overflow-x: hidden;
   }
 
+  /* Make date and month inputs clickable across the entire box */
+  input[type="date"]:not(:disabled),
+  input[type="month"]:not(:disabled) {
+    cursor: pointer;
+  }
+
   /* Custom scrollbars */
   ::-webkit-scrollbar {
     width: 6px;

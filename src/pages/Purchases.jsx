@@ -57,6 +57,14 @@ export const Purchases = () => {
     return Object.values(map).sort((a, b) => b.total - a.total);
   }, [purchases]);
 
+  const isFormValid = Boolean(
+    date &&
+    String(amount).trim() !== '' &&
+    Number(amount) > 0 &&
+    (purchaseType === 'Supplier' ? supplierName.trim() : purchasedFrom.trim()) &&
+    description.trim()
+  );
+
   const handleOpenForm = () => {
     setDate(new Date().toISOString().split('T')[0]);
     setSupplierName('');
@@ -413,7 +421,8 @@ export const Purchases = () => {
             </button>
             <button 
               type="submit"
-              className="px-5 py-2 bg-brand-primary hover:bg-green-600 text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
+              disabled={!isFormValid}
+              className="px-5 py-2 bg-brand-primary hover:bg-green-600 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-brand-primary text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
             >
               Log Outflow
             </button>

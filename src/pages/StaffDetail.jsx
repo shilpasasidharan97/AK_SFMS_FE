@@ -27,6 +27,13 @@ const formatHours = (val) => {
   return Number.isInteger(num) ? String(num) : num.toFixed(1);
 };
 
+const formatModeLabel = (mode) => {
+  if (mode === 'BANK_TRANSFER') return 'Bank';
+  if (mode === 'CASH') return 'Cash';
+  if (mode === 'MIXED') return 'Cash + Bank';
+  return mode || 'Done';
+};
+
 export const StaffDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -56,19 +63,21 @@ export const StaffDetail = () => {
   // Edit Profile Form states
   const [editName, setEditName] = useState('');
   const [editPhone, setEditPhone] = useState('');
-  const [editDesignation, setEditDesignation] = useState('Cashier');
+  const [editDesignation, setEditDesignation] = useState('');
   const [editJoinDate, setEditJoinDate] = useState('');
   const [editHourlyRate, setEditHourlyRate] = useState('');
+  const [isEditSubmitting, setIsEditSubmitting] = useState(false);
 
   // Advance Form states
   const [advAmount, setAdvAmount] = useState('');
   const [advReason, setAdvReason] = useState('');
   const [advDeduction, setAdvDeduction] = useState('');
   const [advDate, setAdvDate] = useState(getTodayLocalStr);
+  const [advPaymentMode, setAdvPaymentMode] = useState('');
 
   // Payout Modal Form states
-  const [payMode, setPayMode] = useState('BANK_TRANSFER');
-  const [payNetOverride, setPayNetOverride] = useState('');
+  const [payMode, setPayMode] = useState('');
+  const [payAmount, setPayAmount] = useState('');
   const [payNotes, setPayNotes] = useState('');
 
   // Calendar Month selection state
@@ -80,10 +89,32 @@ export const StaffDetail = () => {
   // Find staff profile
   const member = useMemo(() => staff.find(s => s.id === id), [staff, id]);
 
-  // Filter attendance, salaries, advances for this staff
+  // Filter attendance, computed/paid salaries, and advances for this staff
   const staffAttendance = useMemo(() => attendance.filter(a => a.staff_id === id), [attendance, id]);
-  const staffSalaries = useMemo(() => salaries.filter(s => s.staff_id === id), [salaries, id]);
+  const staffSalaries = useMemo(
+    () => salaries.filter(
+      s => s.staff_id === id && (s.is_paid || Number(s.total_hours || 0) > 0 || Number(s.gross || 0) > 0)
+    ),
+    [salaries, id]
+  );
   const staffAdvances = useMemo(() => advances.filter(a => a.staff_id === id), [advances, id]);
+  const hasSalaryOrAdvanceHistory = staffSalaries.length > 0 || staffAdvances.length > 0;
+  const effectiveActiveTab = activeTab === 'salary' && !hasSalaryOrAdvanceHistory ? 'attendance' : activeTab;
+
+  const salaryHistoryTotals = useMemo(() => {
+    return staffSalaries.reduce(
+      (acc, sal) => {
+        const netVal = Number(sal.net || 0);
+        const paidVal = Number(sal.amount_paid ?? (sal.is_paid ? netVal : 0));
+        const remVal = Number(sal.remaining_amount ?? Math.max(0, netVal - paidVal));
+        acc.totalNet += netVal;
+        acc.totalPaid += paidVal;
+        acc.totalPending += remVal;
+        return acc;
+      },
+      { totalNet: 0, totalPaid: 0, totalPending: 0 }
+    );
+  }, [staffSalaries]);
 
   // Sum outstanding loan balances numerically (DRF DecimalFields arrive as strings)
   const outstandingAdvance = useMemo(() => {
@@ -196,10 +227,19 @@ export const StaffDetail = () => {
     );
   }
 
+  const isEditValid = Boolean(
+    editName.trim() &&
+    editPhone.trim() &&
+    String(editHourlyRate).trim() !== '' &&
+    Number(editHourlyRate) > 0 &&
+    editDesignation &&
+    editJoinDate
+  );
+
   const openEditModal = () => {
     setEditName(member.name || '');
     setEditPhone(member.phone || '');
-    setEditDesignation(member.designation || designations[0]?.name || '');
+    setEditDesignation(member.designation || '');
     setEditJoinDate(member.join_date || getTodayLocalStr());
     setEditHourlyRate(String(member.hourly_rate ?? ''));
     setIsEditOpen(true);
@@ -207,17 +247,20 @@ export const StaffDetail = () => {
 
   const handleEditSubmit = async (e) => {
     e.preventDefault();
+    if (!isEditValid || isEditSubmitting) return;
+    setIsEditSubmitting(true);
     const res = await updateStaff(
       member.id,
       {
-        name: editName,
-        phone: editPhone,
+        name: editName.trim(),
+        phone: editPhone.trim(),
         designation: editDesignation,
         join_date: editJoinDate,
         hourly_rate: Number(editHourlyRate),
       },
       currentUser
     );
+    setIsEditSubmitting(false);
     if (res) {
       setIsEditOpen(false);
     }
@@ -231,6 +274,30 @@ export const StaffDetail = () => {
     }
   };
 
+  const isAdvanceValid = Boolean(
+    advDate &&
+    advPaymentMode &&
+    String(advAmount).trim() !== '' &&
+    Number(advAmount) >= 500 &&
+    String(advDeduction).trim() !== '' &&
+    Number(advDeduction) >= 100 &&
+    advReason.trim()
+  );
+
+  const payRecordRemaining = payRecord
+    ? Number(payRecord.remaining_amount ?? Math.max(0, Number(payRecord.net || 0) - Number(payRecord.amount_paid || 0)))
+    : 0;
+
+  const parsedPayAmount = Number(payAmount);
+  const isPayoutValid = Boolean(
+    payRecord &&
+    payMode &&
+    String(payAmount).trim() !== '' &&
+    !Number.isNaN(parsedPayAmount) &&
+    parsedPayAmount > 0 &&
+    parsedPayAmount <= payRecordRemaining
+  );
+
   const handleAdvanceSubmit = (e) => {
     e.preventDefault();
     giveAdvance(
@@ -239,12 +306,14 @@ export const StaffDetail = () => {
       advReason,
       advDate,
       Number(advDeduction),
-      currentUser
+      currentUser,
+      advPaymentMode
     );
     setIsAdvanceOpen(false);
     setAdvAmount('');
     setAdvReason('');
     setAdvDeduction('');
+    setAdvPaymentMode('');
   };
 
   const handlePrevMonth = () => {
@@ -414,25 +483,27 @@ export const StaffDetail = () => {
               <button
                 onClick={() => setActiveTab('attendance')}
                 className={`pb-2.5 text-xs font-bold font-heading transition-colors border-b-2 px-1 flex items-center gap-1.5 ${
-                  activeTab === 'attendance' ? 'border-brand-primary text-brand-primary' : 'border-transparent text-gray-400 hover:text-gray-200'
+                  effectiveActiveTab === 'attendance' ? 'border-brand-primary text-brand-primary' : 'border-transparent text-gray-400 hover:text-gray-200'
                 }`}
               >
                 <CalendarDays className="w-4 h-4" />
                 <span>Attendance & Hours Calendar</span>
               </button>
-              <button
-                onClick={() => setActiveTab('salary')}
-                className={`pb-2.5 text-xs font-bold font-heading transition-colors border-b-2 px-1 flex items-center gap-1.5 ${
-                  activeTab === 'salary' ? 'border-brand-primary text-brand-primary' : 'border-transparent text-gray-400 hover:text-gray-200'
-                }`}
-              >
-                <BadgeIndianRupee className="w-4 h-4" />
-                <span>Salary History</span>
-              </button>
+              {hasSalaryOrAdvanceHistory && (
+                <button
+                  onClick={() => setActiveTab('salary')}
+                  className={`pb-2.5 text-xs font-bold font-heading transition-colors border-b-2 px-1 flex items-center gap-1.5 ${
+                    effectiveActiveTab === 'salary' ? 'border-brand-primary text-brand-primary' : 'border-transparent text-gray-400 hover:text-gray-200'
+                  }`}
+                >
+                  <BadgeIndianRupee className="w-4 h-4" />
+                  <span>Salary & Advance History</span>
+                </button>
+              )}
             </div>
 
             {/* Attendance Calendar Tab */}
-            {activeTab === 'attendance' && (
+            {effectiveActiveTab === 'attendance' && (
               <div className="space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
@@ -578,75 +649,146 @@ export const StaffDetail = () => {
               </div>
             )}
 
-            {/* Salary History Tab */}
-            {activeTab === 'salary' && (
-              <div className="space-y-4">
-                <div className="border border-dark-border rounded-2xl overflow-x-auto bg-white/1">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="border-b border-dark-border bg-white/2">
-                        <th className="px-4 py-3 text-gray-400 font-bold uppercase">Month</th>
-                        <th className="px-4 py-3 text-gray-400 font-bold uppercase">Rate</th>
-                        <th className="px-4 py-3 text-gray-400 font-bold uppercase">Total Hours</th>
-                        <th className="px-4 py-3 text-gray-400 font-bold uppercase">Gross</th>
-                        <th className="px-4 py-3 text-gray-400 font-bold uppercase">Deductions</th>
-                        <th className="px-4 py-3 text-gray-400 font-bold uppercase">Net Paid</th>
-                        <th className="px-4 py-3 text-gray-400 font-bold uppercase">Paid Date</th>
-                        <th className="px-4 py-3 text-gray-400 font-bold uppercase text-center">Status / Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-dark-border text-gray-300">
-                      {staffSalaries.length > 0 ? (
-                        staffSalaries.map(sal => (
-                          <tr key={sal.id} className="hover:bg-white/1">
-                            <td className="px-4 py-3 font-semibold text-white">{sal.month}</td>
-                            <td className="px-4 py-3">₹{Number(sal.hourly_rate_snapshot || member.hourly_rate || 0).toLocaleString()}/hr</td>
-                            <td className="px-4 py-3 font-semibold text-white">{formatHours(sal.total_hours)} hrs</td>
-                            <td className="px-4 py-3">₹{Number(sal.gross || 0).toLocaleString()}</td>
-                            <td className="px-4 py-3 text-rose-400">
-                              ₹{(Number(sal.advance_deduction || 0) + Number(sal.other_deduction || 0)).toLocaleString()}
+            {/* Salary & Advance History Tab (shown only when computed salary slips or advances exist) */}
+            {effectiveActiveTab === 'salary' && hasSalaryOrAdvanceHistory && (
+              <div className="space-y-6">
+                {staffSalaries.length > 0 && (
+                  <div className="space-y-2">
+                    <h4 className="text-[11px] font-bold uppercase tracking-wider text-gray-400">Computed Salary Slips</h4>
+                    <div className="border border-dark-border rounded-2xl overflow-x-auto bg-white/1">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="border-b border-dark-border bg-white/2">
+                            <th className="px-4 py-3 text-gray-400 font-bold uppercase">Month</th>
+                            <th className="px-4 py-3 text-gray-400 font-bold uppercase">Rate</th>
+                            <th className="px-4 py-3 text-gray-400 font-bold uppercase">Total Hours</th>
+                            <th className="px-4 py-3 text-gray-400 font-bold uppercase">Net Payable</th>
+                            <th className="px-4 py-3 text-gray-400 font-bold uppercase">Paid / Balance</th>
+                            <th className="px-4 py-3 text-gray-400 font-bold uppercase">Last Paid</th>
+                            <th className="px-4 py-3 text-gray-400 font-bold uppercase text-center">Status / Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-dark-border text-gray-300">
+                          {staffSalaries.map(sal => {
+                            const netVal = Number(sal.net || 0);
+                            const paidVal = Number(sal.amount_paid ?? (sal.is_paid ? netVal : 0));
+                            const remVal = Number(sal.remaining_amount ?? Math.max(0, netVal - paidVal));
+                            return (
+                              <tr key={sal.id} className="hover:bg-white/1">
+                                <td className="px-4 py-3 font-semibold text-white">{sal.month}</td>
+                                <td className="px-4 py-3">₹{Number(sal.hourly_rate_snapshot || member.hourly_rate || 0).toLocaleString()}/hr</td>
+                                <td className="px-4 py-3 font-semibold text-white">{formatHours(sal.total_hours)} hrs</td>
+                                <td className="px-4 py-3 font-bold text-white">₹{netVal.toLocaleString()}</td>
+                                <td className="px-4 py-3">
+                                  <div className="text-brand-success font-bold">₹{paidVal.toLocaleString()}</div>
+                                  {remVal > 0 && (
+                                    <div className="text-[10px] text-amber-400">Bal: ₹{remVal.toLocaleString()}</div>
+                                  )}
+                                  {sal.payments?.length > 1 && (
+                                    <div className="text-[9px] text-gray-500 mt-0.5">
+                                      {sal.payments.map(p => `₹${Number(p.amount).toLocaleString()} ${formatModeLabel(p.payment_mode)}`).join(' + ')}
+                                    </div>
+                                  )}
+                                </td>
+                                <td className="px-4 py-3 font-sans text-gray-400">
+                                  {sal.paid_on ? new Date(sal.paid_on).toLocaleDateString() : 'Pending'}
+                                </td>
+                                <td className="px-4 py-3 text-center">
+                                  {sal.is_paid ? (
+                                    <span className="text-[10px] text-brand-success bg-brand-success/10 px-2 py-1 rounded-full font-bold uppercase whitespace-nowrap">
+                                      Paid ({formatModeLabel(sal.mode)})
+                                    </span>
+                                  ) : (
+                                    isOwner ? (
+                                      <div className="inline-flex flex-col items-center gap-1">
+                                        {paidVal > 0 && (
+                                          <span className="text-[9px] text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full font-bold uppercase">
+                                            Partial ({formatModeLabel(sal.mode)})
+                                          </span>
+                                        )}
+                                        <button
+                                          onClick={() => {
+                                            setPayRecord(sal);
+                                            setPayAmount(String(remVal));
+                                            setPayMode('');
+                                            setPayNotes('');
+                                          }}
+                                          className="bg-brand-primary hover:bg-green-600 text-white px-2.5 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap"
+                                        >
+                                          {paidVal > 0 ? 'Pay Balance' : 'Pay Salary'}
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <span className="text-[10px] text-brand-warning bg-brand-warning/10 px-2 py-1 rounded-full font-bold uppercase">
+                                        {paidVal > 0 ? 'Partially Paid' : 'Pending Payout'}
+                                      </span>
+                                    )
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                        <tfoot className="border-t-2 border-white/15 bg-white/3">
+                          <tr>
+                            <td colSpan="3" className="px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-gray-300">
+                              Total Pending Salary
                             </td>
-                            <td className="px-4 py-3 text-brand-success font-bold">
-                              ₹{Number(sal.net || 0).toLocaleString()}
+                            <td className="px-4 py-3.5 text-xs font-bold text-white">
+                              ₹{salaryHistoryTotals.totalNet.toLocaleString()}
                             </td>
-                            <td className="px-4 py-3 font-sans text-gray-400">
-                              {sal.paid_on ? new Date(sal.paid_on).toLocaleDateString() : 'Pending'}
+                            <td className="px-4 py-3.5 text-xs">
+                              <div className="text-brand-success font-bold">₹{salaryHistoryTotals.totalPaid.toLocaleString()} Paid</div>
                             </td>
-                            <td className="px-4 py-3 text-center">
-                              {sal.is_paid ? (
-                                <span className="text-[10px] text-brand-success bg-brand-success/10 px-2 py-1 rounded-full font-bold uppercase">
-                                  Paid ({sal.mode === 'BANK_TRANSFER' ? 'Bank' : 'Cash'})
-                                </span>
-                              ) : (
-                                isOwner ? (
-                                  <button
-                                    onClick={() => {
-                                      setPayRecord(sal);
-                                      setPayNetOverride(sal.net);
-                                      setPayMode('BANK_TRANSFER');
-                                      setPayNotes('');
-                                    }}
-                                    className="bg-brand-primary hover:bg-green-600 text-white px-2.5 py-1 rounded-lg text-[10px] font-bold"
-                                  >
-                                    Pay Salary
-                                  </button>
-                                ) : (
-                                  <span className="text-[10px] text-brand-warning bg-brand-warning/10 px-2 py-1 rounded-full font-bold uppercase">
-                                    Pending Payout
-                                  </span>
-                                )
-                              )}
+                            <td colSpan="2" className="px-4 py-3.5 text-right">
+                              <span className={`inline-block text-xs font-bold px-3 py-1 rounded-full ${
+                                salaryHistoryTotals.totalPending > 0
+                                  ? 'text-amber-400 bg-amber-500/15 border border-amber-500/30'
+                                  : 'text-brand-success bg-brand-success/10 border border-brand-success/20'
+                              }`}>
+                                {salaryHistoryTotals.totalPending > 0
+                                  ? `Pending: ₹${salaryHistoryTotals.totalPending.toLocaleString()}`
+                                  : '₹0 (All Settled)'}
+                              </span>
                             </td>
                           </tr>
-                        ))
-                      ) : (
-                        <tr>
-                          <td colSpan="8" className="text-center py-8 text-gray-500">No salary payment records found.</td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
+                        </tfoot>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {staffAdvances.length > 0 && (
+                  <div className="space-y-2">
+                    <h4 className="text-[11px] font-bold uppercase tracking-wider text-gray-400">Advance Payments History</h4>
+                    <div className="border border-dark-border rounded-2xl overflow-x-auto bg-white/1">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="border-b border-dark-border bg-white/2">
+                            <th className="px-4 py-3 text-gray-400 font-bold uppercase">Date</th>
+                            <th className="px-4 py-3 text-gray-400 font-bold uppercase">Amount</th>
+                            <th className="px-4 py-3 text-gray-400 font-bold uppercase">Repaid</th>
+                            <th className="px-4 py-3 text-gray-400 font-bold uppercase">Remaining</th>
+                            <th className="px-4 py-3 text-gray-400 font-bold uppercase">Monthly Ded.</th>
+                            <th className="px-4 py-3 text-gray-400 font-bold uppercase">Reason</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-dark-border text-gray-300">
+                          {staffAdvances.map(adv => (
+                            <tr key={adv.id} className="hover:bg-white/1">
+                              <td className="px-4 py-3 font-semibold text-white">{adv.given_on}</td>
+                              <td className="px-4 py-3 font-bold text-white">₹{Number(adv.amount || 0).toLocaleString()}</td>
+                              <td className="px-4 py-3 text-brand-success">₹{Number(adv.total_repaid || 0).toLocaleString()}</td>
+                              <td className="px-4 py-3 text-brand-warning font-semibold">₹{Number(adv.remaining_balance || 0).toLocaleString()}</td>
+                              <td className="px-4 py-3">₹{Number(adv.monthly_deduction || 0).toLocaleString()}/mo</td>
+                              <td className="px-4 py-3 text-gray-400">{adv.reason || '—'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -706,9 +848,9 @@ export const StaffDetail = () => {
                 onChange={(e) => setEditDesignation(e.target.value)}
                 className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 text-white"
               >
-                {designations.length === 0 && !editDesignation && (
-                  <option value="" disabled>No designations (add in Super Admin)</option>
-                )}
+                <option value="" disabled>
+                  {designations.length === 0 ? 'No designations (add in Super Admin)' : 'Select designation...'}
+                </option>
                 {editDesignation && !designations.some(d => d.name === editDesignation) && (
                   <option value={editDesignation}>{editDesignation}</option>
                 )}
@@ -739,9 +881,10 @@ export const StaffDetail = () => {
             </button>
             <button
               type="submit"
-              className="px-5 py-2 bg-brand-primary hover:bg-green-600 text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
+              disabled={!isEditValid || isEditSubmitting}
+              className="px-5 py-2 bg-brand-primary hover:bg-green-600 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-brand-primary text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
             >
-              Save Changes
+              {isEditSubmitting ? 'Saving...' : 'Save Changes'}
             </button>
           </div>
         </form>
@@ -754,6 +897,41 @@ export const StaffDetail = () => {
         title={`Disburse Advance Salary Loan to ${member.name}`}
       >
         <form onSubmit={handleAdvanceSubmit} className="space-y-4">
+          <div>
+            <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Payment Mode</label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setAdvPaymentMode('BANK_TRANSFER')}
+                className={`py-2 rounded-xl text-xs font-bold transition-all border flex items-center justify-center gap-1.5 ${
+                  advPaymentMode === 'BANK_TRANSFER'
+                    ? 'border-brand-primary bg-brand-primary/10 text-brand-primary'
+                    : 'border-dark-border bg-white/3 text-gray-400'
+                }`}
+              >
+                <span>Bank Payout</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setAdvPaymentMode('CASH')}
+                className={`py-2 rounded-xl text-xs font-bold transition-all border flex items-center justify-center gap-1.5 ${
+                  advPaymentMode === 'CASH'
+                    ? 'border-brand-primary bg-brand-primary/10 text-brand-primary'
+                    : 'border-dark-border bg-white/3 text-gray-400'
+                }`}
+              >
+                <span>Cash Drawer</span>
+              </button>
+            </div>
+            {advPaymentMode && (
+              <span className="text-[9px] text-gray-400 mt-1 block">
+                {advPaymentMode === 'BANK_TRANSFER'
+                  ? 'Recorded in Cash Flow Ledger only (not added to daily Expenses).'
+                  : "Recorded in that day's Expenses & Cash Flow Ledger."}
+              </span>
+            )}
+          </div>
+
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Date Disbursed</label>
@@ -814,7 +992,8 @@ export const StaffDetail = () => {
             </button>
             <button
               type="submit"
-              className="px-5 py-2 bg-brand-primary hover:bg-green-600 text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
+              disabled={!isAdvanceValid}
+              className="px-5 py-2 bg-brand-primary hover:bg-green-600 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-brand-primary text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
             >
               Disburse & Log Outflow
             </button>
@@ -822,18 +1001,50 @@ export const StaffDetail = () => {
         </form>
       </EntryFormModal>
 
-      {/* Late Payout Modal Form */}
+      {/* Payout Modal Form (Supports Partial & Full Payouts) */}
       {payRecord && (
         <EntryFormModal
           isOpen={!!payRecord}
           onClose={() => setPayRecord(null)}
           title={`Disburse Payout for ${payRecord.month} (${member.name})`}
         >
-          <form onSubmit={(e) => {
+          <form onSubmit={async (e) => {
             e.preventDefault();
-            disburseSalary(payRecord.id, payMode, payNotes, Number(payNetOverride), currentUser);
-            setPayRecord(null);
+            if (!isPayoutValid) return;
+            const res = await disburseSalary(payRecord.id, payMode, payNotes, parsedPayAmount, currentUser);
+            if (res) {
+              setPayRecord(null);
+            }
           }} className="space-y-4 text-left">
+            <div className="grid grid-cols-3 gap-2 p-3 bg-white/3 border border-white/10 rounded-xl text-center">
+              <div>
+                <span className="block text-[9px] uppercase text-gray-400">Net Payable</span>
+                <span className="text-xs font-bold text-white">₹{Number(payRecord.net || 0).toLocaleString()}</span>
+              </div>
+              <div>
+                <span className="block text-[9px] uppercase text-gray-400">Paid So Far</span>
+                <span className="text-xs font-bold text-brand-success">₹{Number(payRecord.amount_paid || 0).toLocaleString()}</span>
+              </div>
+              <div>
+                <span className="block text-[9px] uppercase text-gray-400">Remaining</span>
+                <span className="text-xs font-bold text-amber-400">₹{payRecordRemaining.toLocaleString()}</span>
+              </div>
+            </div>
+
+            {payRecord.payments?.length > 0 && (
+              <div className="space-y-1.5">
+                <span className="block text-[10px] uppercase font-semibold text-gray-400">Previous Installments</span>
+                <div className="space-y-1 max-h-24 overflow-y-auto">
+                  {payRecord.payments.map(p => (
+                    <div key={p.id} className="flex items-center justify-between text-[11px] bg-white/2 border border-white/5 px-3 py-1.5 rounded-lg">
+                      <span className="text-gray-400">{new Date(p.payment_date).toLocaleDateString()}</span>
+                      <span className="font-bold text-brand-success">₹{Number(p.amount).toLocaleString()} ({formatModeLabel(p.payment_mode)})</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div>
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1">Payment Mode</label>
               <div className="grid grid-cols-2 gap-2">
@@ -860,19 +1071,54 @@ export const StaffDetail = () => {
                   <span>Cash Drawer</span>
                 </button>
               </div>
+              {payMode && (
+                <span className="text-[9px] text-gray-400 mt-1 block">
+                  {payMode === 'BANK_TRANSFER'
+                    ? 'Recorded in Cash Flow Ledger only (not added to daily Expenses).'
+                    : "Recorded in today's Expenses & Cash Flow Ledger."}
+                </span>
+              )}
             </div>
 
             <div>
-              <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1">Net Payout Override (₹)</label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-[10px] uppercase font-semibold text-gray-400">Amount Paying Now (₹)</label>
+                <button
+                  type="button"
+                  onClick={() => setPayAmount(String(payRecordRemaining))}
+                  className="text-[10px] font-bold text-brand-primary hover:underline"
+                >
+                  Full Balance (₹{payRecordRemaining.toLocaleString()})
+                </button>
+              </div>
               <input
                 type="number"
                 required
+                min="0.01"
+                max={payRecordRemaining}
                 step="0.01"
-                value={payNetOverride}
-                onChange={(e) => setPayNetOverride(e.target.value)}
-                placeholder="10000"
+                value={payAmount}
+                onChange={(e) => setPayAmount(e.target.value)}
+                placeholder="Enter full or partial amount"
                 className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 text-white font-bold"
               />
+              {String(payAmount).trim() !== '' && !Number.isNaN(parsedPayAmount) && (
+                <span className={`text-[10px] mt-1 block font-semibold ${
+                  parsedPayAmount > payRecordRemaining
+                    ? 'text-rose-400'
+                    : parsedPayAmount < payRecordRemaining && parsedPayAmount > 0
+                      ? 'text-amber-400'
+                      : 'text-brand-success'
+                }`}>
+                  {parsedPayAmount > payRecordRemaining
+                    ? `Cannot exceed remaining balance of ₹${payRecordRemaining.toLocaleString()}`
+                    : parsedPayAmount < payRecordRemaining && parsedPayAmount > 0
+                      ? `Partial payment — ₹${(payRecordRemaining - parsedPayAmount).toLocaleString()} will remain pending.`
+                      : parsedPayAmount === payRecordRemaining
+                        ? 'Final payment — settles salary in full.'
+                        : 'Enter an amount greater than 0.'}
+                </span>
+              )}
             </div>
 
             <div>
@@ -880,7 +1126,7 @@ export const StaffDetail = () => {
               <textarea
                 value={payNotes}
                 onChange={(e) => setPayNotes(e.target.value)}
-                placeholder="Disbursement details..."
+                placeholder="Installment note, UPI/bank ref, etc."
                 className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 h-20 resize-none font-sans"
               />
             </div>
@@ -895,9 +1141,10 @@ export const StaffDetail = () => {
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 bg-brand-primary hover:bg-green-600 text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
+                disabled={!isPayoutValid}
+                className="px-5 py-2 bg-brand-primary hover:bg-green-600 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-brand-primary text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
               >
-                Confirm Payout
+                {parsedPayAmount < payRecordRemaining && parsedPayAmount > 0 ? 'Record Partial Payout' : 'Confirm Full Payout'}
               </button>
             </div>
           </form>
