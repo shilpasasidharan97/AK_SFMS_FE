@@ -1,14 +1,31 @@
-import React, { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useAuthStore } from '../store/authStore';
 import { useFinanceStore } from '../store/financeStore';
 import { DataTable } from '../components/DataTable';
 import { EntryFormModal } from '../components/EntryFormModal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { Plus, Trash2, FileText, Image as ImageIcon } from 'lucide-react';
+import { getTodayLocalStr } from '../utils/dateUtils';
+import { Plus, Trash2, FileText, Image as ImageIcon, Wallet, Calendar, TrendingDown, Layers } from 'lucide-react';
+
+const MAX_RECEIPT_BYTES = 5 * 1024 * 1024;
+
+const formatCurrency = (val) =>
+  `₹${Number(val || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+const getCategoryBadgeClass = (row) => {
+  const code = row.category_system_code;
+  const catName = row.category_name || row.category;
+  if (code === 'RENT' || catName === 'Rent') return 'bg-green-600/15 text-green-400';
+  if (code === 'ELECTRICITY' || catName === 'Electricity') return 'bg-amber-500/10 text-amber-400';
+  if (code === 'SALARIES' || catName === 'Salaries') return 'bg-emerald-500/10 text-emerald-400';
+  if (code === 'VENDOR_PAYMENTS' || row.vendor_payment) return 'bg-blue-500/15 text-blue-400';
+  if (code === 'PURCHASES' || row.purchase) return 'bg-cyan-500/15 text-cyan-400';
+  return 'bg-gray-500/15 text-gray-400';
+};
 
 export const Expenses = () => {
   const currentUser = useAuthStore(state => state.currentUser);
-  const { expenses, addExpense, deleteExpense, categories } = useFinanceStore();
+  const { expenses, addExpense, deleteExpense, categories, setToast } = useFinanceStore();
 
   const [isOpen, setIsOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -20,7 +37,8 @@ export const Expenses = () => {
   const [maxAmount, setMaxAmount] = useState('');
 
   // Form states
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const todayStr = getTodayLocalStr();
+  const [date, setDate] = useState(todayStr);
   const [categoryName, setCategoryName] = useState('');
   const [amount, setAmount] = useState('');
   const [paidTo, setPaidTo] = useState('');
@@ -31,20 +49,39 @@ export const Expenses = () => {
   const isOwner = currentUser?.role === 'OWNER';
 
   // Apply filters on top of store expenses
-  const filteredExpenses = React.useMemo(() => {
+  const filteredExpenses = useMemo(() => {
     let result = [...expenses];
     
     if (selectedCategory !== 'ALL') {
       result = result.filter(e => (e.category_name || e.category) === selectedCategory);
     }
     if (minAmount) {
-      result = result.filter(e => e.amount >= Number(minAmount));
+      result = result.filter(e => Number(e.amount || 0) >= Number(minAmount));
     }
     if (maxAmount) {
-      result = result.filter(e => e.amount <= Number(maxAmount));
+      result = result.filter(e => Number(e.amount || 0) <= Number(maxAmount));
     }
     return result;
   }, [expenses, selectedCategory, minAmount, maxAmount]);
+
+  const expenseMetrics = useMemo(() => {
+    const todayStr = getTodayLocalStr();
+    const monthPrefix = todayStr.slice(0, 7);
+    const filteredTotal = filteredExpenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+    const todayTotal = expenses
+      .filter(e => e.date === todayStr)
+      .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+    const monthTotal = expenses
+      .filter(e => (e.date || '').startsWith(monthPrefix))
+      .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+    return {
+      filteredTotal,
+      filteredCount: filteredExpenses.length,
+      todayTotal,
+      monthTotal,
+      categoriesCount: categories.length,
+    };
+  }, [expenses, filteredExpenses, categories]);
 
   const isFormValid = Boolean(
     date &&
@@ -55,7 +92,7 @@ export const Expenses = () => {
   );
 
   const handleOpenForm = () => {
-    setDate(new Date().toISOString().split('T')[0]);
+    setDate(getTodayLocalStr());
     setCategoryName('');
     setAmount('');
     setPaidTo('');
@@ -66,29 +103,38 @@ export const Expenses = () => {
   };
 
   const handleFileChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      setReceiptFile(file.name);
-      // Generate a mock base64/objectURL for preview representation
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > MAX_RECEIPT_BYTES) {
+      setToast({ type: 'error', message: 'Receipt file size must be 5 MB or less.' });
+      e.target.value = '';
+      return;
+    }
+    setReceiptFile(file);
+    if (file.type.startsWith('image/')) {
       const reader = new FileReader();
       reader.onloadend = () => {
         setReceiptPreview(reader.result);
       };
       reader.readAsDataURL(file);
+    } else {
+      setReceiptPreview('');
     }
   };
 
-  const handleFormSubmit = (e) => {
+  const handleFormSubmit = async (e) => {
     e.preventDefault();
-    addExpense({
+    const res = await addExpense({
       date,
       category: categoryName,
       amount: Number(amount),
       paid_to: paidTo,
       note,
-      receipt: receiptFile ? { name: receiptFile, preview: receiptPreview } : null
+      receipt: receiptFile || null,
     }, currentUser);
-    setIsOpen(false);
+    if (res) {
+      setIsOpen(false);
+    }
   };
 
   const handleDeleteConfirm = () => {
@@ -111,14 +157,7 @@ export const Expenses = () => {
       render: (row) => {
         const catName = row.category_name || row.category;
         return (
-          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-            catName === 'Rent' ? 'bg-green-600/15 text-green-400' :
-            catName === 'Electricity' ? 'bg-amber-500/10 text-amber-400' :
-            catName === 'Salaries' ? 'bg-emerald-500/10 text-emerald-400' :
-            catName === 'Vendor Payments' ? 'bg-blue-500/15 text-blue-400' :
-            catName === 'Purchases' ? 'bg-cyan-500/15 text-cyan-400' :
-            'bg-gray-500/15 text-gray-400'
-          }`}>
+          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${getCategoryBadgeClass(row)}`}>
             {catName}
           </span>
         );
@@ -139,19 +178,21 @@ export const Expenses = () => {
       header: 'Receipt',
       accessor: 'receipt',
       sortable: false,
-      render: (row) => (
-        row.receipt ? (
+      render: (row) => {
+        const receiptUrl = typeof row.receipt === 'string' ? row.receipt : row.receipt?.preview;
+        const isPdf = typeof receiptUrl === 'string' && receiptUrl.toLowerCase().endsWith('.pdf');
+        return receiptUrl ? (
           <a 
-            href={row.receipt.preview || '#'} 
+            href={receiptUrl} 
             target="_blank" 
             rel="noreferrer"
             className="flex items-center gap-1.5 text-brand-primary hover:underline text-[10px] font-semibold"
           >
-            <ImageIcon className="w-3.5 h-3.5" />
-            <span>View Attachment</span>
+            {isPdf ? <FileText className="w-3.5 h-3.5" /> : <ImageIcon className="w-3.5 h-3.5" />}
+            <span>{isPdf ? 'View PDF' : 'View Attachment'}</span>
           </a>
-        ) : <span className="text-gray-500 text-[10px]">No Attachment</span>
-      )
+        ) : <span className="text-gray-500 text-[10px]">No Attachment</span>;
+      }
     },
     {
       header: 'Amount',
@@ -203,6 +244,60 @@ export const Expenses = () => {
           <Plus className="w-4 h-4" />
           <span>Log Expense</span>
         </button>
+      </div>
+
+      {/* Expense Overview KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-glass border border-rose-500/25 rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p className="text-[10px] uppercase tracking-wider font-semibold text-rose-300">Total Expenses</p>
+            <p className="text-xl font-bold font-heading text-rose-400 mt-1">
+              {formatCurrency(expenseMetrics.filteredTotal)}
+            </p>
+            <p className="text-[10px] text-gray-400 mt-0.5">
+              {expenseMetrics.filteredCount} record{expenseMetrics.filteredCount === 1 ? '' : 's'} shown
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/25 flex items-center justify-center">
+            <Wallet className="w-5 h-5 text-rose-400" />
+          </div>
+        </div>
+
+        <div className="bg-glass border border-dark-border rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p className="text-[10px] uppercase tracking-wider font-semibold text-gray-400">Today&apos;s Expenses</p>
+            <p className="text-xl font-bold font-heading text-amber-400 mt-1">
+              {formatCurrency(expenseMetrics.todayTotal)}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
+            <TrendingDown className="w-5 h-5 text-amber-400" />
+          </div>
+        </div>
+
+        <div className="bg-glass border border-dark-border rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p className="text-[10px] uppercase tracking-wider font-semibold text-gray-400">This Month</p>
+            <p className="text-xl font-bold font-heading text-white mt-1">
+              {formatCurrency(expenseMetrics.monthTotal)}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-brand-primary/10 border border-brand-primary/20 flex items-center justify-center">
+            <Calendar className="w-5 h-5 text-brand-primary" />
+          </div>
+        </div>
+
+        <div className="bg-glass border border-dark-border rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p className="text-[10px] uppercase tracking-wider font-semibold text-gray-400">Expense Categories</p>
+            <p className="text-xl font-bold font-heading text-emerald-400 mt-1">
+              {expenseMetrics.categoriesCount}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
+            <Layers className="w-5 h-5 text-emerald-400" />
+          </div>
+        </div>
       </div>
 
       {/* Expense Filter Controls Grid */}
@@ -277,6 +372,7 @@ export const Expenses = () => {
               <input 
                 type="date" 
                 required
+                max={todayStr}
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
                 className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5"
@@ -343,7 +439,7 @@ export const Expenses = () => {
                 <FileText className="w-4 h-4 text-gray-400" />
                 <span>{receiptFile ? 'Change Receipt' : 'Upload Receipt'}</span>
               </label>
-              {receiptFile && <span className="text-[10px] text-brand-success truncate max-w-xs">{receiptFile}</span>}
+              {receiptFile && <span className="text-[10px] text-brand-success truncate max-w-xs">{receiptFile.name}</span>}
             </div>
           </div>
 

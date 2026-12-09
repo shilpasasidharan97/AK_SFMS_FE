@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import client from '../api/client';
 import { useFinanceStore } from './financeStore';
+import { getTodayLocalStr } from '../utils/dateUtils';
 
 export const useNotesStore = create((set, get) => {
   return {
@@ -17,7 +18,7 @@ export const useNotesStore = create((set, get) => {
 
     addNote: async (noteData, user) => {
       const payload = {
-        date: noteData.date || new Date().toISOString().split('T')[0],
+        date: noteData.date || getTodayLocalStr(),
         title: noteData.title,
         body: noteData.body,
         is_pinned: !!noteData.is_pinned,

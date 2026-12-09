@@ -1,7 +1,6 @@
-import React from 'react';
 import { ArrowUpRight, ArrowDownRight } from 'lucide-react';
 
-export const StatCard = ({ title, value, icon: Icon, description, trend, color = 'violet' }) => {
+export const StatCard = ({ title, value, icon: Icon, description, trend, color = 'violet', onClick }) => {
   // Color configuration mapping
   const colorMap = {
     violet: {
@@ -29,7 +28,10 @@ export const StatCard = ({ title, value, icon: Icon, description, trend, color =
   const cfg = colorMap[color] || colorMap.violet;
 
   return (
-    <div className={`bg-glass rounded-2xl p-5 flex flex-col justify-between border border-dark-border transition-all duration-300 bg-glass-hover ${cfg.border} shadow-lg ${cfg.glow} animate-fade-in`}>
+    <div
+      onClick={onClick}
+      className={`bg-glass rounded-2xl p-5 flex flex-col justify-between border border-dark-border transition-all duration-300 bg-glass-hover ${cfg.border} shadow-lg ${cfg.glow} animate-fade-in ${onClick ? 'cursor-pointer' : ''}`}
+    >
       <div className="flex items-start justify-between">
         <div>
           <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">{title}</span>

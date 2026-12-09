@@ -1,13 +1,13 @@
-import React, { useState, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuthStore } from '../store/authStore';
 import { useFinanceStore } from '../store/financeStore';
 import { EntryFormModal } from '../components/EntryFormModal';
-import { UserPlus, Plus, ShieldCheck, ShieldAlert, Settings as SettingsIcon, Layers, ScrollText, UserCog, Trash2 } from 'lucide-react';
+import { UserPlus, Plus, ShieldCheck, Settings as SettingsIcon, Layers, ScrollText, UserCog, Trash2 } from 'lucide-react';
 
 export const Settings = () => {
   const currentUser = useAuthStore(state => state.currentUser);
-  const { users, createUser, updateUserStatus, getAuditLogs } = useAuthStore();
-  const { categories, addCategory, deleteCategory } = useFinanceStore();
+  const { users, createUser, updateUserStatus } = useAuthStore();
+  const { categories, addCategory, deleteCategory, auditLogs, fetchAuditLogs } = useFinanceStore();
 
   const [isUserOpen, setIsUserOpen] = useState(false);
   const [isCatOpen, setIsCatOpen] = useState(false);
@@ -26,8 +26,11 @@ export const Settings = () => {
 
   const isOwner = currentUser?.role === 'OWNER';
 
-  // Audit Logs (newest first)
-  const auditLogs = useMemo(() => getAuditLogs(), [getAuditLogs, users, categories]);
+  useEffect(() => {
+    if (isOwner) {
+      fetchAuditLogs();
+    }
+  }, [isOwner, fetchAuditLogs]);
 
   if (!isOwner) {
     return (
@@ -117,9 +120,10 @@ export const Settings = () => {
     setUPassword('');
   };
 
-  const handleCategorySubmit = (e) => {
+  const handleCategorySubmit = async (e) => {
     e.preventDefault();
-    addCategory(catName, catIsFixed, Number(catAmount || 0), currentUser);
+    await addCategory(catName, catIsFixed, Number(catAmount || 0), currentUser);
+    await fetchAuditLogs();
     setIsCatOpen(false);
     setCatName('');
     setCatIsFixed(false);
@@ -223,7 +227,10 @@ export const Settings = () => {
                     <span className="text-[8px] text-gray-500 font-bold uppercase bg-white/5 px-1.5 py-0.5 rounded">System Locked</span>
                   ) : (
                     <button 
-                      onClick={() => deleteCategory(c.id, currentUser)}
+                      onClick={async () => {
+                        await deleteCategory(c.id, currentUser);
+                        await fetchAuditLogs();
+                      }}
                       className="p-1 text-gray-400 hover:text-brand-danger transition-colors"
                       title="Remove category"
                     >
@@ -253,10 +260,12 @@ export const Settings = () => {
                         <span>{log.user_name}</span>
                         <span className="text-[8px] text-brand-primary bg-brand-primary/10 px-1 py-0.2 rounded font-sans uppercase font-bold">{log.user_role}</span>
                       </span>
-                      <span className="text-[8px] text-gray-500 font-sans">{new Date(log.timestamp).toLocaleTimeString()}</span>
+                      <span className="text-[8px] text-gray-500 font-sans">{new Date(log.timestamp).toLocaleString()}</span>
                     </div>
                     <p className="text-gray-400 leading-normal">{log.action}</p>
-                    <span className="text-[8px] text-gray-600 font-sans font-semibold uppercase">{log.model_name} (ID: {log.object_id.split('-')[0]})</span>
+                    <span className="text-[8px] text-gray-600 font-sans font-semibold uppercase">
+                      {log.model_name}{log.object_id ? ` (ID: ${String(log.object_id).split('-')[0]})` : ''}
+                    </span>
                   </div>
                 ))
               ) : (
@@ -266,7 +275,7 @@ export const Settings = () => {
           </div>
           
           <div className="border-t border-dark-border pt-2 text-[8px] text-gray-500 font-medium text-center uppercase tracking-wider">
-            Consolidated security encryption enabled
+            Synced with live database ({auditLogs.length} events)
           </div>
         </div>
       </div>

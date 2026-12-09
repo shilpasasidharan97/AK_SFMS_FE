@@ -4,6 +4,7 @@ import { useAuthStore } from '../store/authStore';
 import { useNotesStore } from '../store/notesStore';
 import { Bell, LogOut, ArrowLeftRight, ShieldAlert } from 'lucide-react';
 import { EntryFormModal } from './EntryFormModal';
+import { getTodayLocalStr } from '../utils/dateUtils';
 
 export const Topbar = () => {
   const { currentUser, login, logout } = useAuthStore();
@@ -47,7 +48,7 @@ export const Topbar = () => {
   };
 
   // Find incomplete reminders due today/past due
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getTodayLocalStr();
   const activeReminders = notes.filter(n => n.due_date && !n.is_completed && n.due_date <= todayStr);
 
   const handleLogout = () => {

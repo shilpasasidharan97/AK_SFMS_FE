@@ -1,227 +1,151 @@
-import React, { useState, useMemo } from 'react';
-import { useAuthStore } from '../store/authStore';
+import { useState, useEffect } from 'react';
 import { useFinanceStore } from '../store/financeStore';
-import { useStaffStore } from '../store/staffStore';
 import { StatCard } from '../components/StatCard';
+import { getTodayLocalStr, getCurrentMonthLocalStr } from '../utils/dateUtils';
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend, PieChart, Pie, Cell } from 'recharts';
-import { Calendar, BarChart3, TrendingUp, Download, CheckCircle2, DollarSign, Wallet, FileText, FileSpreadsheet } from 'lucide-react';
+import { Calendar, BarChart3, TrendingUp, Wallet, FileText, FileSpreadsheet } from 'lucide-react';
+
+const COLORS = ['#8b5cf6', '#10b981', '#f43f5e', '#f59e0b', '#3b82f6', '#ec4899', '#64748b'];
+
+const escapeHtml = (str) =>
+  String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 
 export const Reports = () => {
-  const currentUser = useAuthStore(state => state.currentUser);
-  const { ledger, billing, purchases, expenses, categories, setToast } = useFinanceStore();
-  const { staff, attendance } = useStaffStore();
+  const { reportData, fetchReportSummary, exportReportCsv, setToast } = useFinanceStore();
+
+  const todayStr = getTodayLocalStr();
+  const currentMonthStr = getCurrentMonthLocalStr();
 
   const [activeTab, setActiveTab] = useState('daily'); // daily, weekly, monthly
-  const [selectedDate, setSelectedDate] = useState(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  });
-  const [selectedMonth, setSelectedMonth] = useState(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-  });
+  const [selectedDate, setSelectedDate] = useState(todayStr);
+  const [selectedMonth, setSelectedMonth] = useState(currentMonthStr);
+  const requestKey = `${activeTab}|${selectedDate}|${selectedMonth}`;
+  const [loadedKey, setLoadedKey] = useState('');
 
-  const isOwner = currentUser?.role === 'OWNER';
-
-  // ----------------------------------------------------
-  // DAILY REPORT LOGIC
-  // ----------------------------------------------------
-  const dailyMetrics = useMemo(() => {
-    const dayLedger = ledger.find(l => l.date === selectedDate);
-    const dayBilling = billing.find(b => b.date === selectedDate);
-    
-    const bills = dayBilling ? Number(dayBilling.total_bills || 0) : 0;
-    const cashTotal = dayBilling ? Number(dayBilling.cash_amount || 0) : 0;
-    const gpayTotal = dayBilling ? Number(dayBilling.gpay_amount || 0) : 0;
-
-    const dayPurchases = purchases.filter(p => p.date === selectedDate);
-    const purchasesTotal = dayPurchases.reduce((sum, p) => sum + Number(p.amount || 0), 0);
-
-    const dayExpenses = expenses.filter(e => e.date === selectedDate);
-    const normalExpensesTotal = dayExpenses
-      .filter(e => (e.category_name || e.category) !== 'Salaries')
-      .reduce((sum, e) => sum + Number(e.amount || 0), 0);
-    const salariesTotal = dayExpenses
-      .filter(e => (e.category_name || e.category) === 'Salaries')
-      .reduce((sum, e) => sum + Number(e.amount || 0), 0);
-
-    const netChange = Number(dayBilling?.grand_total || 0) - purchasesTotal - normalExpensesTotal - salariesTotal;
-
-    // Category breakdown
-    const categoryMap = {};
-    dayExpenses.forEach(e => {
-      const catLabel = e.category_name || e.category;
-      categoryMap[catLabel] = (categoryMap[catLabel] || 0) + Number(e.amount || 0);
+  useEffect(() => {
+    let cancelled = false;
+    fetchReportSummary({
+      mode: activeTab,
+      date: selectedDate,
+      month: selectedMonth,
+    }).finally(() => {
+      if (!cancelled) setLoadedKey(requestKey);
     });
-
-    const categoryList = Object.entries(categoryMap).map(([name, total]) => ({ name, total }));
-
-    return {
-      bills,
-      cashTotal,
-      gpayTotal,
-      purchasesTotal,
-      normalExpensesTotal,
-      salariesTotal,
-      netChange,
-      categoryList,
-      hasData: !!(dayBilling || purchasesTotal || normalExpensesTotal || salariesTotal)
+    return () => {
+      cancelled = true;
     };
-  }, [selectedDate, ledger, billing, purchases, expenses]);
+  }, [activeTab, selectedDate, selectedMonth, requestKey, fetchReportSummary]);
 
-  // ----------------------------------------------------
-  // WEEKLY REPORT LOGIC (Last 7 days relative to selectedDate)
-  // ----------------------------------------------------
-  const weeklyMetrics = useMemo(() => {
-    // Backend ledger is ordered descending (-date); take up to 7 days <= selectedDate in chronological order
-    const eligible = ledger.filter(l => l.date <= selectedDate);
-    const weekData = eligible.slice(0, 7).reverse();
+  const loading = loadedKey !== requestKey;
+  const activeData = reportData?.mode === activeTab ? reportData : null;
 
-    if (weekData.length === 0) return { hasData: false };
-
-    let totalRevenue = 0;
-    let totalPurchases = 0;
-    let totalExpenses = 0;
-    let totalSalaries = 0;
-
-    let peakRevenue = { date: '', amount: 0 };
-    let peakExpense = { date: '', amount: 0 };
-
-    const chartData = weekData.map(d => {
-      const rev = Number(d.billing_total || 0);
-      const pur = Number(d.purchase_total || 0);
-      const exp = Number(d.expense_total || 0);
-      const sal = Number(d.salary_total || 0);
-
-      totalRevenue += rev;
-      totalPurchases += pur;
-      totalExpenses += exp;
-      totalSalaries += sal;
-
-      const dayOutflow = pur + exp + sal;
-
-      if (rev > peakRevenue.amount) {
-        peakRevenue = { date: d.date, amount: rev };
-      }
-      if (dayOutflow > peakExpense.amount) {
-        peakExpense = { date: d.date, amount: dayOutflow };
-      }
-
-      return {
-        name: d.date.split('-').slice(1).join('/'), // MM/DD
-        Revenue: rev,
-        Expenses: dayOutflow
-      };
+  const handleCsvExport = () => {
+    exportReportCsv({
+      mode: activeTab,
+      date: selectedDate,
+      month: selectedMonth,
     });
-
-    // Expenses category distribution for this week
-    const dateRange = weekData.map(d => d.date);
-    const weekExpenses = expenses.filter(e => dateRange.includes(e.date));
-    const catMap = {};
-    weekExpenses.forEach(e => {
-      const catLabel = e.category_name || e.category;
-      catMap[catLabel] = (catMap[catLabel] || 0) + Number(e.amount || 0);
-    });
-    const pieData = Object.entries(catMap).map(([name, value]) => ({ name, value }));
-
-    return {
-      chartData,
-      pieData,
-      totalRevenue,
-      totalPurchases,
-      totalExpenses: totalExpenses + totalSalaries,
-      netChange: totalRevenue - totalPurchases - totalExpenses - totalSalaries,
-      peakRevenue,
-      peakExpense,
-      hasData: true
-    };
-  }, [selectedDate, ledger, expenses]);
-
-  // ----------------------------------------------------
-  // MONTHLY REPORT LOGIC (Based on selectedMonth YYYY-MM)
-  // ----------------------------------------------------
-  const monthlyMetrics = useMemo(() => {
-    const monthData = ledger.filter(l => l.date.startsWith(selectedMonth));
-    if (monthData.length === 0) return { hasData: false };
-
-    let revenue = 0;
-    let purchasesAmt = 0;
-    let expensesAmt = 0;
-    let salariesAmt = 0;
-
-    // Group week trend lines (e.g. split into 4 weeks)
-    const weekSums = [{ name: 'W1', Revenue: 0, Expenses: 0 }, { name: 'W2', Revenue: 0, Expenses: 0 }, { name: 'W3', Revenue: 0, Expenses: 0 }, { name: 'W4', Revenue: 0, Expenses: 0 }];
-    
-    monthData.forEach(d => {
-      const rev = Number(d.billing_total || 0);
-      const pur = Number(d.purchase_total || 0);
-      const exp = Number(d.expense_total || 0);
-      const sal = Number(d.salary_total || 0);
-
-      revenue += rev;
-      purchasesAmt += pur;
-      expensesAmt += exp;
-      salariesAmt += sal;
-
-      const dayStr = d.date.split('-')[2];
-      const day = Number(dayStr);
-      let weekIdx = 0;
-      if (day <= 7) weekIdx = 0;
-      else if (day <= 14) weekIdx = 1;
-      else if (day <= 21) weekIdx = 2;
-      else weekIdx = 3;
-
-      weekSums[weekIdx].Revenue += rev;
-      weekSums[weekIdx].Expenses += pur + exp + sal;
-    });
-
-    const netProfit = revenue - purchasesAmt - expensesAmt - salariesAmt;
-
-    // Expense category pie split
-    const monthExpenses = expenses.filter(e => e.date.startsWith(selectedMonth));
-    const catMap = {};
-    monthExpenses.forEach(e => {
-      const catLabel = e.category_name || e.category;
-      catMap[catLabel] = (catMap[catLabel] || 0) + Number(e.amount || 0);
-    });
-    const pieData = Object.entries(catMap).map(([name, value]) => ({ name, value }));
-
-    return {
-      weekSums,
-      pieData,
-      revenue,
-      purchasesAmt,
-      expensesAmt: expensesAmt + salariesAmt,
-      netProfit,
-      hasData: true
-    };
-  }, [selectedMonth, ledger, expenses]);
-
-  // Mock Export Download Engine
-  const triggerExport = (type) => {
-    setToast({ type: 'info', message: `Compiling layout reports...` });
-
-    setTimeout(() => {
-      const docHeader = `SHOP FINANCIAL MANAGEMENT SYSTEM\n===============================\nMonthly Financial Report Summary - ${selectedMonth}\n\n`;
-      const docTotals = `Total Sales Revenue: ₹${monthlyMetrics.revenue?.toLocaleString()}\nTotal Supplier/Direct Purchases: ₹${monthlyMetrics.purchasesAmt?.toLocaleString()}\nTotal Operational Costs (Expenses+Salary): ₹${monthlyMetrics.expensesAmt?.toLocaleString()}\nNet Cash Profit: ₹${monthlyMetrics.netProfit?.toLocaleString()}\n\n`;
-      const docSplit = `Category Wise Expenses Distribution:\n`;
-      const docCategories = monthlyMetrics.pieData?.map(c => ` - ${c.name}: ₹${c.value.toLocaleString()}`).join('\n');
-      
-      const fileData = docHeader + docTotals + docSplit + docCategories;
-      
-      const blob = new Blob([fileData], { type: 'text/plain;charset=utf-8' });
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
-      link.download = `sfms-report-${selectedMonth}.${type === 'PDF' ? 'txt' : 'csv'}`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-
-      setToast({ type: 'success', message: `${type} download compiled successfully!` });
-    }, 1500);
   };
 
-  const COLORS = ['#8b5cf6', '#10b981', '#f43f5e', '#f59e0b', '#3b82f6', '#ec4899', '#64748b'];
+  const handlePdfPrintExport = () => {
+    if (!activeData || !activeData.has_data) {
+      setToast({ type: 'warning', message: 'No report data available to print.' });
+      return;
+    }
+
+    const appConfig = window.APP_CONFIG || {};
+    const suiteTitle = appConfig.APP_SUITE_TITLE || 'Shop Financial Management Suite';
+
+    let subtitle;
+    let summaryRows;
+    let categoryRows;
+
+    if (activeTab === 'daily') {
+      subtitle = `Daily Financial Summary — ${activeData.date}`;
+      summaryRows = [
+        ['Total Bills Logged', String(activeData.bills || 0)],
+        ['Total Sales Revenue', `₹${Number(activeData.grand_total || 0).toLocaleString()}`],
+        ['Cash Drawer Sales', `₹${Number(activeData.cash_total || 0).toLocaleString()}`],
+        ['GPay / UPI Sales', `₹${Number(activeData.gpay_total || 0).toLocaleString()}`],
+        ['Customer Credit Sales', `₹${Number(activeData.credit_amount || 0).toLocaleString()}`],
+        ['Supplier & Direct Purchases', `₹${Number(activeData.purchases_total || 0).toLocaleString()}`],
+        ['Operational & Salary Expenses', `₹${Number(activeData.total_expenses || 0).toLocaleString()}`],
+        ['Net Cash Flow', `₹${Number(activeData.net_change || 0).toLocaleString()}`],
+      ];
+      categoryRows = (activeData.category_list || []).map(c => [c.name, `₹${Number(c.total || 0).toLocaleString()}`]);
+    } else if (activeTab === 'weekly') {
+      subtitle = `7-Day Weekly Summary (${activeData.start_date || ''} to ${activeData.end_date || ''})`;
+      summaryRows = [
+        ['Total Revenue', `₹${Number(activeData.total_revenue || 0).toLocaleString()}`],
+        ['Total Purchases Outflow', `₹${Number(activeData.total_purchases || 0).toLocaleString()}`],
+        ['Total Operational & Salary Expenses', `₹${Number(activeData.total_expenses || 0).toLocaleString()}`],
+        ['Net Balance Change', `₹${Number(activeData.net_change || 0).toLocaleString()}`],
+      ];
+      categoryRows = (activeData.pie_data || []).map(c => [c.name, `₹${Number(c.value || 0).toLocaleString()}`]);
+    } else {
+      subtitle = `Monthly P&L Report — ${activeData.month || selectedMonth}`;
+      summaryRows = [
+        ['Monthly Revenue', `₹${Number(activeData.revenue || 0).toLocaleString()}`],
+        ['Purchases Outflow', `₹${Number(activeData.purchases_amt || 0).toLocaleString()}`],
+        ['Operational & Salary Expenses', `₹${Number(activeData.expenses_amt || 0).toLocaleString()}`],
+        ['Monthly Net Profit', `₹${Number(activeData.net_profit || 0).toLocaleString()}`],
+      ];
+      categoryRows = (activeData.pie_data || []).map(c => [c.name, `₹${Number(c.value || 0).toLocaleString()}`]);
+    }
+
+    const printWin = window.open('', '_blank', 'width=900,height=700');
+    if (!printWin) {
+      setToast({ type: 'error', message: 'Please allow pop-ups to print or save as PDF.' });
+      return;
+    }
+
+    const html = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>${escapeHtml(subtitle)}</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color: #111827; padding: 32px; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    .sub { color: #4b5563; font-size: 13px; margin-bottom: 24px; }
+    h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em; color: #374151; margin-top: 24px; border-bottom: 1px solid #e5e7eb; padding-bottom: 6px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e5e7eb; }
+    td:last-child, th:last-child { text-align: right; font-weight: 600; }
+    .footer { margin-top: 32px; font-size: 11px; color: #6b7280; }
+  </style>
+</head>
+<body>
+  <h1>${escapeHtml(suiteTitle)}</h1>
+  <div class="sub">${escapeHtml(subtitle)}</div>
+  <h2>Financial Summary</h2>
+  <table>
+    <thead><tr><th>Metric</th><th>Value</th></tr></thead>
+    <tbody>
+      ${summaryRows.map(([k, v]) => `<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(v)}</td></tr>`).join('')}
+    </tbody>
+  </table>
+  ${categoryRows.length > 0 ? `
+  <h2>Expenses by Category</h2>
+  <table>
+    <thead><tr><th>Category</th><th>Amount</th></tr></thead>
+    <tbody>
+      ${categoryRows.map(([k, v]) => `<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(v)}</td></tr>`).join('')}
+    </tbody>
+  </table>` : ''}
+  <div class="footer">Generated on ${escapeHtml(new Date().toLocaleString())}</div>
+  <script>window.onload = function() { window.focus(); window.print(); };</script>
+</body>
+</html>`;
+
+    printWin.document.open();
+    printWin.document.write(html);
+    printWin.document.close();
+  };
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -229,7 +153,7 @@ export const Reports = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold font-heading text-white">Financial Reports & Analytics</h1>
-          <p className="text-xs text-gray-400 mt-1">Cross-reference income, outflows, P&L statements, and team stats directories.</p>
+          <p className="text-xs text-gray-400 mt-1">Server-aggregated income, outflows, P&L statements, and category breakdowns.</p>
         </div>
 
         {/* Tab Controls */}
@@ -272,44 +196,65 @@ export const Reports = () => {
               <span className="text-xs text-gray-300 font-semibold">Select Report Date:</span>
               <input 
                 type="date"
+                max={todayStr}
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
                 className="text-xs bg-glass-input rounded-xl px-3 py-2 text-white font-bold"
               />
             </div>
-            {!dailyMetrics.hasData && <span className="text-xs text-rose-400">No transactions recorded on this date.</span>}
+
+            {activeData?.has_data ? (
+              <div className="flex gap-2">
+                <button 
+                  onClick={handlePdfPrintExport}
+                  className="flex items-center gap-1.5 px-3.5 py-2 border border-dark-border bg-white/3 hover:bg-white/5 text-gray-300 hover:text-white rounded-xl text-xs font-semibold transition-colors"
+                >
+                  <FileText className="w-4 h-4 text-brand-danger" />
+                  <span>Print / PDF</span>
+                </button>
+                <button 
+                  onClick={handleCsvExport}
+                  className="flex items-center gap-1.5 px-3.5 py-2 border border-dark-border bg-white/3 hover:bg-white/5 text-gray-300 hover:text-white rounded-xl text-xs font-semibold transition-colors"
+                >
+                  <FileSpreadsheet className="w-4 h-4 text-brand-success" />
+                  <span>CSV / Excel</span>
+                </button>
+              </div>
+            ) : !loading && (
+              <span className="text-xs text-rose-400">No transactions recorded on this date.</span>
+            )}
           </div>
 
-          {dailyMetrics.hasData && (
+          {activeData?.has_data && (
             <div className="space-y-6">
               {/* Daily metrics widgets */}
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                 <StatCard 
                   title="Daily Sales Revenue" 
-                  value={`₹${(dailyMetrics.cashTotal + dailyMetrics.gpayTotal).toLocaleString()}`}
+                  value={`₹${Number(activeData.grand_total || 0).toLocaleString()}`}
                   icon={TrendingUp}
                   color="emerald"
-                  description={`${dailyMetrics.bills} sales logged`}
+                  description={`${activeData.bills || 0} sales logged`}
                 />
                 <StatCard 
                   title="Supplier Purchases" 
-                  value={`₹${dailyMetrics.purchasesTotal.toLocaleString()}`}
+                  value={`₹${Number(activeData.purchases_total || 0).toLocaleString()}`}
                   icon={Wallet}
                   color="amber"
                   description="Goods and inventory"
                 />
                 <StatCard 
                   title="Operational Expenses" 
-                  value={`₹${(dailyMetrics.normalExpensesTotal + dailyMetrics.salariesTotal).toLocaleString()}`}
+                  value={`₹${Number(activeData.total_expenses || 0).toLocaleString()}`}
                   icon={Wallet}
                   color="rose"
                   description="Rent, snacks, salaries"
                 />
                 <StatCard 
                   title="Net Flow" 
-                  value={`${dailyMetrics.netChange >= 0 ? '+' : ''}₹${dailyMetrics.netChange.toLocaleString()}`}
+                  value={`${Number(activeData.net_change || 0) >= 0 ? '+' : ''}₹${Number(activeData.net_change || 0).toLocaleString()}`}
                   icon={BarChart3}
-                  color={dailyMetrics.netChange >= 0 ? "emerald" : "rose"}
+                  color={Number(activeData.net_change || 0) >= 0 ? 'emerald' : 'rose'}
                   description="Consolidated cash net flow"
                 />
               </div>
@@ -321,16 +266,20 @@ export const Reports = () => {
                   <h3 className="text-xs font-bold text-white uppercase tracking-wider border-b border-dark-border pb-2">Sales Mode Breakdown</h3>
                   <div className="space-y-3 pt-2 text-xs">
                     <div className="flex items-center justify-between">
-                      <span className="text-gray-400">Cash Drawer Receipts</span>
-                      <span className="text-white font-bold">₹{dailyMetrics.cashTotal.toLocaleString()}</span>
+                      <span className="text-gray-400">Cash Drawer Sales</span>
+                      <span className="text-white font-bold">₹{Number(activeData.cash_total || 0).toLocaleString()}</span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-gray-400">GPay / UPI Receipts</span>
-                      <span className="text-white font-bold">₹{dailyMetrics.gpayTotal.toLocaleString()}</span>
+                      <span className="text-white font-bold">₹{Number(activeData.gpay_total || 0).toLocaleString()}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-gray-400">Customer Credit Sales</span>
+                      <span className="text-amber-400 font-bold">₹{Number(activeData.credit_amount || 0).toLocaleString()}</span>
                     </div>
                     <div className="border-t border-white/5 pt-2 flex items-center justify-between font-bold text-white">
-                      <span>Consolidated sales</span>
-                      <span className="text-brand-success">₹{(dailyMetrics.cashTotal + dailyMetrics.gpayTotal).toLocaleString()}</span>
+                      <span>Consolidated Total Sales</span>
+                      <span className="text-brand-success">₹{Number(activeData.grand_total || 0).toLocaleString()}</span>
                     </div>
                   </div>
                 </div>
@@ -339,11 +288,11 @@ export const Reports = () => {
                 <div className="bg-glass border border-dark-border rounded-3xl p-5 shadow-xl space-y-4">
                   <h3 className="text-xs font-bold text-white uppercase tracking-wider border-b border-dark-border pb-2">Expenses by Category</h3>
                   <div className="space-y-2 max-h-44 overflow-y-auto pr-1">
-                    {dailyMetrics.categoryList.length > 0 ? (
-                      dailyMetrics.categoryList.map(cat => (
+                    {(activeData.category_list || []).length > 0 ? (
+                      activeData.category_list.map(cat => (
                         <div key={cat.name} className="flex items-center justify-between text-xs py-1">
                           <span className="text-gray-400">{cat.name}</span>
-                          <span className="text-white font-bold">₹{cat.total.toLocaleString()}</span>
+                          <span className="text-white font-bold">₹{Number(cat.total || 0).toLocaleString()}</span>
                         </div>
                       ))
                     ) : (
@@ -360,66 +309,109 @@ export const Reports = () => {
       {/* ====================================================
           2. WEEKLY ANALYSIS TAB
           ==================================================== */}
-      {activeTab === 'weekly' && weeklyMetrics.hasData && (
+      {activeTab === 'weekly' && (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* 7-Day Performance Graph */}
-            <div className="lg:col-span-2 bg-glass border border-dark-border rounded-3xl p-5 shadow-xl">
-              <h3 className="text-xs font-bold text-white uppercase tracking-wider mb-4">7-Day Sales vs Expenses Trend</h3>
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={weeklyMetrics.chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                    <XAxis dataKey="name" stroke="#6b7280" fontSize={10} tickLine={false} />
-                    <YAxis stroke="#6b7280" fontSize={10} tickLine={false} />
-                    <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: 'rgba(255,255,255,0.1)' }} />
-                    <Legend verticalAlign="top" height={36} iconType="circle" iconSize={8} wrapperStyle={{ fontSize: '10px' }} />
-                    <Bar dataKey="Revenue" fill="#10b981" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="Expenses" fill="#f43f5e" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+          <div className="flex items-center gap-3 bg-glass border border-dark-border p-4 rounded-2xl justify-between flex-wrap">
+            <div className="flex items-center gap-2.5">
+              <Calendar className="w-5 h-5 text-brand-primary" />
+              <span className="text-xs text-gray-300 font-semibold">7-Day Window Ending:</span>
+              <input 
+                type="date"
+                max={todayStr}
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                className="text-xs bg-glass-input rounded-xl px-3 py-2 text-white font-bold"
+              />
             </div>
 
-            {/* Weekly Aggregated Cards */}
-            <div className="bg-glass border border-dark-border rounded-3xl p-5 shadow-xl flex flex-col justify-between space-y-4">
-              <div>
-                <h3 className="text-xs font-bold text-white uppercase tracking-wider border-b border-dark-border pb-2 mb-4">Weekly summary details</h3>
-                <div className="space-y-3.5 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-gray-400">Total Sales Income</span>
-                    <span className="text-brand-success font-bold">₹{weeklyMetrics.totalRevenue.toLocaleString()}</span>
+            {activeData?.has_data && (
+              <div className="flex gap-2">
+                <button 
+                  onClick={handlePdfPrintExport}
+                  className="flex items-center gap-1.5 px-3.5 py-2 border border-dark-border bg-white/3 hover:bg-white/5 text-gray-300 hover:text-white rounded-xl text-xs font-semibold transition-colors"
+                >
+                  <FileText className="w-4 h-4 text-brand-danger" />
+                  <span>Print / PDF</span>
+                </button>
+                <button 
+                  onClick={handleCsvExport}
+                  className="flex items-center gap-1.5 px-3.5 py-2 border border-dark-border bg-white/3 hover:bg-white/5 text-gray-300 hover:text-white rounded-xl text-xs font-semibold transition-colors"
+                >
+                  <FileSpreadsheet className="w-4 h-4 text-brand-success" />
+                  <span>CSV / Excel</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {activeData?.has_data ? (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* 7-Day Performance Graph */}
+              <div className="lg:col-span-2 bg-glass border border-dark-border rounded-3xl p-5 shadow-xl">
+                <h3 className="text-xs font-bold text-white uppercase tracking-wider mb-4">7-Day Sales vs Expenses Trend</h3>
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={activeData.chart_data || []} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                      <XAxis dataKey="name" stroke="#6b7280" fontSize={10} tickLine={false} />
+                      <YAxis stroke="#6b7280" fontSize={10} tickLine={false} />
+                      <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: 'rgba(255,255,255,0.1)' }} />
+                      <Legend verticalAlign="top" height={36} iconType="circle" iconSize={8} wrapperStyle={{ fontSize: '10px' }} />
+                      <Bar dataKey="Revenue" fill="#10b981" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="Expenses" fill="#f43f5e" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              {/* Weekly Aggregated Cards */}
+              <div className="bg-glass border border-dark-border rounded-3xl p-5 shadow-xl flex flex-col justify-between space-y-4">
+                <div>
+                  <h3 className="text-xs font-bold text-white uppercase tracking-wider border-b border-dark-border pb-2 mb-4">Weekly summary details</h3>
+                  <div className="space-y-3.5 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-gray-400">Total Sales Income</span>
+                      <span className="text-brand-success font-bold">₹{Number(activeData.total_revenue || 0).toLocaleString()}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-gray-400">Total Purchases Outflow</span>
+                      <span className="text-white font-semibold">₹{Number(activeData.total_purchases || 0).toLocaleString()}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-gray-400">Total Operational Expenses</span>
+                      <span className="text-white font-semibold">₹{Number(activeData.total_expenses || 0).toLocaleString()}</span>
+                    </div>
+                    <div className="border-t border-white/5 pt-2 flex items-center justify-between font-bold text-white">
+                      <span>Net Balance Change</span>
+                      <span className={Number(activeData.net_change || 0) >= 0 ? 'text-brand-success' : 'text-brand-danger'}>
+                        ₹{Number(activeData.net_change || 0).toLocaleString()}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-gray-400">Total Purchases Outflow</span>
-                    <span className="text-white font-semibold">₹{weeklyMetrics.totalPurchases.toLocaleString()}</span>
+                </div>
+
+                {/* Peak Highlights */}
+                <div className="bg-white/2 border border-white/5 rounded-xl p-3 text-[11px] space-y-1.5 mt-4">
+                  <div className="flex justify-between">
+                    <span className="text-gray-400">Peak Sales Date:</span>
+                    <span className="text-brand-success font-bold">
+                      {activeData.peak_revenue?.date || '—'} (₹{Number(activeData.peak_revenue?.amount || 0).toLocaleString()})
+                    </span>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-gray-400">Total Operational Expenses</span>
-                    <span className="text-white font-semibold">₹{weeklyMetrics.totalExpenses.toLocaleString()}</span>
-                  </div>
-                  <div className="border-t border-white/5 pt-2 flex items-center justify-between font-bold text-white">
-                    <span>Net Balance Change</span>
-                    <span className={weeklyMetrics.netChange >= 0 ? "text-brand-success" : "text-brand-danger"}>
-                      ₹{weeklyMetrics.netChange.toLocaleString()}
+                  <div className="flex justify-between">
+                    <span className="text-gray-400">Peak Outflow Date:</span>
+                    <span className="text-brand-danger font-bold">
+                      {activeData.peak_expense?.date || '—'} (₹{Number(activeData.peak_expense?.amount || 0).toLocaleString()})
                     </span>
                   </div>
                 </div>
               </div>
-
-              {/* Peak Highlights */}
-              <div className="bg-white/2 border border-white/5 rounded-xl p-3 text-[11px] space-y-1.5 mt-4">
-                <div className="flex justify-between">
-                  <span className="text-gray-400">Peak Sales Date:</span>
-                  <span className="text-brand-success font-bold">{weeklyMetrics.peakRevenue.date} (₹{weeklyMetrics.peakRevenue.amount.toLocaleString()})</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-400">Peak Outflow Date:</span>
-                  <span className="text-brand-danger font-bold">{weeklyMetrics.peakExpense.date} (₹{weeklyMetrics.peakExpense.amount.toLocaleString()})</span>
-                </div>
-              </div>
             </div>
-          </div>
+          ) : !loading && (
+            <div className="text-center py-16 bg-glass border border-dark-border rounded-2xl text-gray-500 text-xs">
+              No ledger records found for the 7-day window ending {selectedDate}.
+            </div>
+          )}
         </div>
       )}
 
@@ -434,6 +426,7 @@ export const Reports = () => {
               <span className="text-xs text-gray-300 font-semibold">Select Month:</span>
               <input 
                 type="month"
+                max={currentMonthStr}
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
                 className="text-xs bg-glass-input rounded-xl px-3 py-2 text-white font-bold"
@@ -441,56 +434,56 @@ export const Reports = () => {
             </div>
             
             {/* Export downloads options */}
-            {monthlyMetrics.hasData && (
+            {activeData?.has_data && (
               <div className="flex gap-2">
                 <button 
-                  onClick={() => triggerExport('PDF')}
+                  onClick={handlePdfPrintExport}
                   className="flex items-center gap-1.5 px-3.5 py-2 border border-dark-border bg-white/3 hover:bg-white/5 text-gray-300 hover:text-white rounded-xl text-xs font-semibold transition-colors"
                 >
                   <FileText className="w-4 h-4 text-brand-danger" />
-                  <span>PDF Export</span>
+                  <span>Print / PDF</span>
                 </button>
                 <button 
-                  onClick={() => triggerExport('EXCEL')}
+                  onClick={handleCsvExport}
                   className="flex items-center gap-1.5 px-3.5 py-2 border border-dark-border bg-white/3 hover:bg-white/5 text-gray-300 hover:text-white rounded-xl text-xs font-semibold transition-colors"
                 >
                   <FileSpreadsheet className="w-4 h-4 text-brand-success" />
-                  <span>Excel Export</span>
+                  <span>CSV / Excel</span>
                 </button>
               </div>
             )}
           </div>
 
-          {monthlyMetrics.hasData ? (
+          {activeData?.has_data ? (
             <div className="space-y-6">
               {/* Monthly stats cards */}
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                 <StatCard 
                   title="Monthly Revenue" 
-                  value={`₹${monthlyMetrics.revenue.toLocaleString()}`}
+                  value={`₹${Number(activeData.revenue || 0).toLocaleString()}`}
                   icon={TrendingUp}
                   color="emerald"
                   description="Cumulative sales ledger income"
                 />
                 <StatCard 
                   title="Purchases Outflow" 
-                  value={`₹${monthlyMetrics.purchasesAmt.toLocaleString()}`}
+                  value={`₹${Number(activeData.purchases_amt || 0).toLocaleString()}`}
                   icon={Wallet}
                   color="amber"
                   description="Supplier bulk + shop direct"
                 />
                 <StatCard 
                   title="Operational Expenses" 
-                  value={`₹${monthlyMetrics.expensesAmt.toLocaleString()}`}
+                  value={`₹${Number(activeData.expenses_amt || 0).toLocaleString()}`}
                   icon={Wallet}
                   color="rose"
                   description="Fixed costs & salary payouts"
                 />
                 <StatCard 
                   title="Monthly Net Profit" 
-                  value={`₹${monthlyMetrics.netProfit.toLocaleString()}`}
+                  value={`₹${Number(activeData.net_profit || 0).toLocaleString()}`}
                   icon={BarChart3}
-                  color={monthlyMetrics.netProfit >= 0 ? "emerald" : "rose"}
+                  color={Number(activeData.net_profit || 0) >= 0 ? 'emerald' : 'rose'}
                   description="Consolidated P&L total"
                 />
               </div>
@@ -503,7 +496,7 @@ export const Reports = () => {
                   <h3 className="text-xs font-bold text-white uppercase tracking-wider mb-4">Week over Week Performance Trend</h3>
                   <div className="h-64">
                     <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={monthlyMetrics.weekSums} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                      <LineChart data={activeData.week_sums || []} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
                         <XAxis dataKey="name" stroke="#6b7280" fontSize={10} tickLine={false} />
                         <YAxis stroke="#6b7280" fontSize={10} tickLine={false} />
@@ -520,13 +513,13 @@ export const Reports = () => {
                 <div className="bg-glass border border-dark-border rounded-3xl p-5 shadow-xl flex flex-col justify-between">
                   <h3 className="text-xs font-bold text-white uppercase tracking-wider border-b border-dark-border pb-2 mb-2">Category Wise Distribution</h3>
                   
-                  {monthlyMetrics.pieData.length > 0 ? (
+                  {(activeData.pie_data || []).length > 0 ? (
                     <>
                       <div className="h-44 relative flex items-center justify-center">
                         <ResponsiveContainer width="100%" height="100%">
                           <PieChart>
                             <Pie
-                              data={monthlyMetrics.pieData}
+                              data={activeData.pie_data}
                               cx="50%"
                               cy="50%"
                               innerRadius={45}
@@ -534,7 +527,7 @@ export const Reports = () => {
                               paddingAngle={3}
                               dataKey="value"
                             >
-                              {monthlyMetrics.pieData.map((entry, index) => (
+                              {activeData.pie_data.map((entry, index) => (
                                 <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                               ))}
                             </Pie>
@@ -545,13 +538,13 @@ export const Reports = () => {
 
                       {/* Legend detail list */}
                       <div className="space-y-1.5 max-h-36 overflow-y-auto text-[10px] pr-1 pt-2">
-                        {monthlyMetrics.pieData.map((item, index) => (
+                        {activeData.pie_data.map((item, index) => (
                           <div key={item.name} className="flex items-center justify-between">
                             <span className="flex items-center gap-1.5 text-gray-400">
                               <span className="w-2 h-2 rounded" style={{ backgroundColor: COLORS[index % COLORS.length] }}></span>
                               {item.name}
                             </span>
-                            <span className="text-white font-bold">₹{item.value.toLocaleString()}</span>
+                            <span className="text-white font-bold">₹{Number(item.value || 0).toLocaleString()}</span>
                           </div>
                         ))}
                       </div>
@@ -562,7 +555,7 @@ export const Reports = () => {
                 </div>
               </div>
             </div>
-          ) : (
+          ) : !loading && (
             <div className="text-center py-16 bg-glass border border-dark-border rounded-2xl text-gray-500 text-xs">
               No financial records located for the selected month ({selectedMonth}). Make sure daily billing or expenses are logged.
             </div>

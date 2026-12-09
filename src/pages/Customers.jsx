@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { usePartiesStore } from '../store/partiesStore';
 import { EntryFormModal } from '../components/EntryFormModal';
+import { getTodayLocalStr } from '../utils/dateUtils';
 import {
   sanitizePhoneInput,
   getPhoneError,
@@ -43,7 +44,7 @@ export const Customers = () => {
   const { customers, addCustomer, updateCustomer, addCustomerSale, addCustomerPayment } = usePartiesStore();
 
   const isOwner = currentUser?.role === 'OWNER';
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getTodayLocalStr();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterMode, setFilterMode] = useState('ALL'); // ALL, DUE, SETTLED

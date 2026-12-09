@@ -4,6 +4,7 @@ import { useFinanceStore } from '../store/financeStore';
 import { DataTable } from '../components/DataTable';
 import { EntryFormModal } from '../components/EntryFormModal';
 import { StatCard } from '../components/StatCard';
+import { getTodayLocalStr } from '../utils/dateUtils';
 import { Landmark, Coins, Plus, AlertCircle, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 
 export const CashFlow = () => {
@@ -11,7 +12,7 @@ export const CashFlow = () => {
   const { ledger, billing, addAdjustment } = useFinanceStore();
 
   const [isOpen, setIsOpen] = useState(false);
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(getTodayLocalStr());
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
   const [adjustType, setAdjustType] = useState('DEPOSIT'); // DEPOSIT (positive) / WITHDRAWAL (negative)

@@ -4,6 +4,7 @@ import { useAuthStore } from '../store/authStore';
 import { usePartiesStore } from '../store/partiesStore';
 import { EntryFormModal } from '../components/EntryFormModal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { getTodayLocalStr } from '../utils/dateUtils';
 import {
   sanitizePhoneInput,
   getPhoneError,
@@ -63,7 +64,7 @@ export const CustomerDetail = () => {
   } = usePartiesStore();
 
   const isOwner = currentUser?.role === 'OWNER';
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getTodayLocalStr();
 
   const customer = useMemo(() => customers.find(c => String(c.id) === String(id)), [customers, id]);
 
