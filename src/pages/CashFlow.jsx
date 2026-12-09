@@ -64,6 +64,19 @@ export const CashFlow = () => {
       render: (row) => <span className="text-emerald-400 font-semibold">+₹{Number(row.billing_total || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
     },
     {
+      header: 'Customer Receipts (+)',
+      accessor: 'customer_receipts_total',
+      sortable: true,
+      render: (row) => {
+        const val = Number(row.customer_receipts_total || 0);
+        return val > 0 ? (
+          <span className="text-emerald-400 font-semibold">+₹{val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+        ) : (
+          <span className="text-gray-500">—</span>
+        );
+      }
+    },
+    {
       header: 'Purchases & Vendors (-)',
       accessor: 'purchase_total',
       sortable: true,

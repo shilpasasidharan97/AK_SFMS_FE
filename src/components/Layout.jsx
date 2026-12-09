@@ -15,7 +15,14 @@ export const Layout = ({ children }) => {
   const { fetchCategories, fetchBilling, fetchPurchases, fetchExpenses, fetchLedger, fetchAdjustments } = useFinanceStore();
   const { fetchDesignations, fetchStaff, fetchAdvances, fetchAttendance, fetchSalaries } = useStaffStore();
   const { fetchNotes } = useNotesStore();
-  const { fetchVendorTypes, fetchVendors, fetchVendorPayments } = usePartiesStore();
+  const {
+    fetchVendorTypes,
+    fetchVendors,
+    fetchVendorPayments,
+    fetchCustomers,
+    fetchCustomerSales,
+    fetchCustomerPayments,
+  } = usePartiesStore();
   const { loadUsers, loadAssignees } = useAuthStore();
 
   useEffect(() => {
@@ -38,6 +45,9 @@ export const Layout = ({ children }) => {
         fetchVendorTypes();
         fetchVendors();
         fetchVendorPayments();
+        fetchCustomers();
+        fetchCustomerSales();
+        fetchCustomerPayments();
         fetchExpenses();
         fetchNotes();
         loadAssignees();

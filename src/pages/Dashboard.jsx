@@ -104,7 +104,7 @@ export const Dashboard = () => {
   // Chart data for Owner (most recent 7 days in chronological order)
   const chartData = ledger.slice(0, 7).reverse().map(item => ({
     name: item.date.split('-').slice(1).join('/'), // Format MM/DD
-    Revenue: Number(item.billing_total || 0),
+    Revenue: Number(item.billing_total || 0) + Number(item.customer_receipts_total || 0),
     Expenses: Number(item.expense_total || 0) + Number(item.purchase_total || 0) + Number(item.salary_total || 0)
   }));
 
