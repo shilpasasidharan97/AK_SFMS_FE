@@ -24,7 +24,7 @@ export const Dashboard = () => {
   const logoPath = appConfig.LOGO_PATH || '/logo.jpg';
   const appSuiteTitle = appConfig.APP_SUITE_TITLE || 'Shop Financial Management Suite';
   const appName = appConfig.APP_NAME || 'SFMS';
-  const { billing, purchases, expenses, ledger, upsertBilling, addExpense, toast } = useFinanceStore();
+  const { billing, purchases, expenses, ledger, categories, upsertBilling, addExpense } = useFinanceStore();
   const { notes, togglePin, toggleComplete } = useNotesStore();
   const navigate = useNavigate();
 
@@ -36,10 +36,34 @@ export const Dashboard = () => {
 
   // Manager quick expense state
   const [showQuickExpense, setShowQuickExpense] = useState(false);
-  const [expCategory, setExpCategory] = useState('Miscellaneous');
+  const [expCategory, setExpCategory] = useState('');
   const [expAmount, setExpAmount] = useState('');
   const [expPaidTo, setExpPaidTo] = useState('');
   const [expNote, setExpNote] = useState('');
+
+  const quickExpenseCategories = categories.filter(c => c.show_in_quick_expense);
+  const quickCategoryOptions = quickExpenseCategories.length > 0 ? quickExpenseCategories : categories;
+
+  const openQuickExpenseModal = () => {
+    setExpCategory('');
+    setShowQuickExpense(true);
+  };
+
+  const isQuickExpenseValid = Boolean(
+    expCategory &&
+    String(expAmount).trim() !== '' &&
+    Number(expAmount) > 0 &&
+    expPaidTo.trim()
+  );
+
+  const isCashierFormValid = Boolean(
+    String(totalBills).trim() !== '' &&
+    Number(totalBills) >= 0 &&
+    String(cashAmount).trim() !== '' &&
+    Number(cashAmount) >= 0 &&
+    String(gpayAmount).trim() !== '' &&
+    Number(gpayAmount) >= 0
+  );
 
   if (!currentUser) return null;
   const role = currentUser.role;
@@ -57,23 +81,23 @@ export const Dashboard = () => {
 
   const todayExpenses = expenses.filter(e => e.date === todayStr);
   const normalExpenseTotal = todayExpenses
-    .filter(e => e.category !== 'Salaries')
+    .filter(e => (e.category_name || e.category) !== 'Salaries')
     .reduce((sum, e) => sum + Number(e.amount || 0), 0);
 
   const salariesTotal = todayExpenses
-    .filter(e => e.category === 'Salaries')
+    .filter(e => (e.category_name || e.category) === 'Salaries')
     .reduce((sum, e) => sum + Number(e.amount || 0), 0);
 
   const netChange = billingTotal - purchaseTotal - normalExpenseTotal - salariesTotal;
 
-  // Retrieve overall balance from the last ledger record
-  const currentBalance = ledger.length > 0 ? Number(ledger[ledger.length - 1].closing_balance) : 0;
+  // Backend returns ledger ordered by -date (newest first)
+  const currentBalance = ledger.length > 0 ? Number(ledger[0].closing_balance || 0) : 0;
 
-  // Seed chart data for Owner (last 7 days of ledger)
-  const chartData = ledger.slice(-7).map(item => ({
+  // Chart data for Owner (most recent 7 days in chronological order)
+  const chartData = ledger.slice(0, 7).reverse().map(item => ({
     name: item.date.split('-').slice(1).join('/'), // Format MM/DD
-    Revenue: item.billing_total,
-    Expenses: item.expense_total + item.purchase_total + item.salary_total
+    Revenue: Number(item.billing_total || 0),
+    Expenses: Number(item.expense_total || 0) + Number(item.purchase_total || 0) + Number(item.salary_total || 0)
   }));
 
   // Retrieve pinned notes
@@ -227,10 +251,10 @@ export const Dashboard = () => {
               </div>
             </div>
 
-            {/* Quick reminder check */}
+            {/* Live sync indicator */}
             <div className="border-t border-dark-border pt-3 mt-4 text-[10px] text-gray-400 flex items-center gap-2">
               <Clock className="w-3.5 h-3.5 text-brand-success" />
-              <span>Checked audit trail 12 minutes ago</span>
+              <span>Synced with live database ({notes.length} notes)</span>
             </div>
           </div>
         </div>
@@ -332,7 +356,7 @@ export const Dashboard = () => {
                 <ArrowRight className="w-4 h-4 text-brand-primary group-hover:translate-x-1 transition-transform" />
               </button>
               <button 
-                onClick={() => setShowQuickExpense(true)}
+                onClick={openQuickExpenseModal}
                 className="p-4 bg-white/3 border border-dark-border hover:bg-white/5 rounded-2xl text-left transition-colors flex justify-between items-center group"
               >
                 <div>
@@ -378,14 +402,17 @@ export const Dashboard = () => {
               <div>
                 <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1">Category</label>
                 <select 
+                  required
                   value={expCategory} 
                   onChange={(e) => setExpCategory(e.target.value)}
                   className="w-full text-xs bg-glass-input rounded-xl px-3 py-2 text-white"
                 >
-                  <option value="Maintenance & Repairs">Maintenance & Repairs</option>
-                  <option value="Snacks & Hospitality">Snacks & Hospitality</option>
-                  <option value="Logistics & Transport">Logistics & Transport</option>
-                  <option value="Miscellaneous">Miscellaneous</option>
+                  <option value="" disabled>
+                    {quickCategoryOptions.length === 0 ? 'No quick categories configured' : 'Select category...'}
+                  </option>
+                  {quickCategoryOptions.map(cat => (
+                    <option key={cat.id} value={cat.name}>{cat.name}</option>
+                  ))}
                 </select>
               </div>
 
@@ -433,7 +460,8 @@ export const Dashboard = () => {
                 </button>
                 <button 
                   type="submit" 
-                  className="px-4 py-1.5 bg-brand-primary hover:bg-violet-600 text-xs text-white font-bold rounded-lg"
+                  disabled={!isQuickExpenseValid}
+                  className="px-4 py-1.5 bg-brand-primary hover:bg-violet-600 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-brand-primary text-xs text-white font-bold rounded-lg"
                 >
                   Save Expense
                 </button>
@@ -542,7 +570,8 @@ export const Dashboard = () => {
 
             <button 
               type="submit"
-              className="w-full py-2.5 bg-brand-primary hover:bg-green-600 text-white rounded-xl text-xs font-bold font-heading shadow-lg shadow-green-500/20 transition-all duration-200"
+              disabled={!isCashierFormValid}
+              className="w-full py-2.5 bg-brand-primary hover:bg-green-600 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-brand-primary text-white rounded-xl text-xs font-bold font-heading shadow-lg shadow-green-500/20 transition-all duration-200"
             >
               {todayBilling ? 'Update Entries' : 'Submit Today\'s Total'}
             </button>

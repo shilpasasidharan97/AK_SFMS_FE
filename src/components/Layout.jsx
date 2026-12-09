@@ -12,26 +12,30 @@ export const Layout = ({ children }) => {
   const currentUser = useAuthStore(state => state.currentUser);
 
   const { fetchCategories, fetchBilling, fetchPurchases, fetchExpenses, fetchLedger, fetchAdjustments } = useFinanceStore();
-  const { fetchStaff, fetchAdvances, fetchAttendance, fetchSalaries } = useStaffStore();
+  const { fetchDesignations, fetchStaff, fetchAdvances, fetchAttendance, fetchSalaries } = useStaffStore();
   const { fetchNotes } = useNotesStore();
-  const { loadUsers } = useAuthStore();
+  const { loadUsers, loadAssignees } = useAuthStore();
 
   useEffect(() => {
     if (currentUser) {
       const role = currentUser.role;
 
-      // Common fetches for all roles (Owner, Manager, Staff)
-      fetchCategories();
-      fetchBilling();
-      fetchStaff();
-      fetchAdvances();
-      fetchAttendance();
-      fetchSalaries();
+      // Common fetches for authenticated operational roles (Owner, Manager, Staff)
+      if (role !== 'DEFAULT') {
+        fetchCategories();
+        fetchBilling();
+        fetchDesignations();
+        fetchStaff();
+        fetchAdvances();
+        fetchAttendance();
+        fetchSalaries();
+      }
 
       if (role === 'OWNER' || role === 'MANAGER') {
         fetchPurchases();
         fetchExpenses();
         fetchNotes();
+        loadAssignees();
       }
 
       if (role === 'OWNER') {

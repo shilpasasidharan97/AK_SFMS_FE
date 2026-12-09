@@ -3,12 +3,18 @@ import client from '../api/client';
 
 export const useAuthStore = create((set, get) => {
   // Read initial current user from localStorage if it exists and has a token
-  const storedUser = localStorage.getItem('sfms_current_user');
-  const storedToken = localStorage.getItem('sfms_access_token');
-  const initialCurrentUser = (storedUser && storedToken) ? JSON.parse(storedUser) : null;
+  let initialCurrentUser = null;
+  try {
+    const storedUser = localStorage.getItem('sfms_current_user');
+    const storedToken = localStorage.getItem('sfms_access_token');
+    initialCurrentUser = (storedUser && storedToken) ? JSON.parse(storedUser) : null;
+  } catch {
+    localStorage.removeItem('sfms_current_user');
+  }
 
   return {
     users: [],
+    assignees: [],
     currentUser: initialCurrentUser,
     isLoading: false,
     error: null,
@@ -44,7 +50,7 @@ export const useAuthStore = create((set, get) => {
       localStorage.removeItem('sfms_access_token');
       localStorage.removeItem('sfms_refresh_token');
       localStorage.removeItem('sfms_current_user');
-      set({ currentUser: null, users: [] });
+      set({ currentUser: null, users: [], assignees: [] });
     },
 
     changePassword: async (currentPassword, newPassword) => {
@@ -81,6 +87,15 @@ export const useAuthStore = create((set, get) => {
       } catch (err) {
         console.error('Failed to load users:', err);
         set({ isLoading: false });
+      }
+    },
+
+    loadAssignees: async () => {
+      try {
+        const response = await client.get('auth/assignees/');
+        set({ assignees: response.data });
+      } catch (err) {
+        console.error('Failed to load assignees:', err);
       }
     },
 

@@ -51,11 +51,19 @@ export const Purchases = () => {
       if (!map[name]) {
         map[name] = { name, total: 0, transactionsCount: 0 };
       }
-      map[name].total += p.amount;
+      map[name].total += Number(p.amount || 0);
       map[name].transactionsCount += 1;
     });
     return Object.values(map).sort((a, b) => b.total - a.total);
   }, [purchases]);
+
+  const isFormValid = Boolean(
+    date &&
+    String(amount).trim() !== '' &&
+    Number(amount) > 0 &&
+    (purchaseType === 'Supplier' ? supplierName.trim() : purchasedFrom.trim()) &&
+    description.trim()
+  );
 
   const handleOpenForm = () => {
     setDate(new Date().toISOString().split('T')[0]);
@@ -326,7 +334,7 @@ export const Purchases = () => {
                   setShowAutocompletes(true);
                 }}
                 onFocus={() => setShowAutocompletes(true)}
-                placeholder="Type supplier (e.g. Sharma Distributors)"
+                placeholder="Enter supplier name"
                 className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 text-white"
               />
               
@@ -413,7 +421,8 @@ export const Purchases = () => {
             </button>
             <button 
               type="submit"
-              className="px-5 py-2 bg-brand-primary hover:bg-green-600 text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
+              disabled={!isFormValid}
+              className="px-5 py-2 bg-brand-primary hover:bg-green-600 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-brand-primary text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
             >
               Log Outflow
             </button>

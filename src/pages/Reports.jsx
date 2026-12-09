@@ -12,8 +12,14 @@ export const Reports = () => {
   const { staff, attendance } = useStaffStore();
 
   const [activeTab, setActiveTab] = useState('daily'); // daily, weekly, monthly
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
-  const [selectedMonth, setSelectedMonth] = useState('2026-06');
+  const [selectedDate, setSelectedDate] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
+  const [selectedMonth, setSelectedMonth] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  });
 
   const isOwner = currentUser?.role === 'OWNER';
 
@@ -24,23 +30,28 @@ export const Reports = () => {
     const dayLedger = ledger.find(l => l.date === selectedDate);
     const dayBilling = billing.find(b => b.date === selectedDate);
     
-    const bills = dayBilling ? dayBilling.total_bills : 0;
-    const cashTotal = dayBilling ? dayBilling.cash_amount : 0;
-    const gpayTotal = dayBilling ? dayBilling.gpay_amount : 0;
+    const bills = dayBilling ? Number(dayBilling.total_bills || 0) : 0;
+    const cashTotal = dayBilling ? Number(dayBilling.cash_amount || 0) : 0;
+    const gpayTotal = dayBilling ? Number(dayBilling.gpay_amount || 0) : 0;
 
     const dayPurchases = purchases.filter(p => p.date === selectedDate);
-    const purchasesTotal = dayPurchases.reduce((sum, p) => sum + p.amount, 0);
+    const purchasesTotal = dayPurchases.reduce((sum, p) => sum + Number(p.amount || 0), 0);
 
     const dayExpenses = expenses.filter(e => e.date === selectedDate);
-    const normalExpensesTotal = dayExpenses.filter(e => e.category !== 'Salaries').reduce((sum, e) => sum + e.amount, 0);
-    const salariesTotal = dayExpenses.filter(e => e.category === 'Salaries').reduce((sum, e) => sum + e.amount, 0);
+    const normalExpensesTotal = dayExpenses
+      .filter(e => (e.category_name || e.category) !== 'Salaries')
+      .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+    const salariesTotal = dayExpenses
+      .filter(e => (e.category_name || e.category) === 'Salaries')
+      .reduce((sum, e) => sum + Number(e.amount || 0), 0);
 
-    const netChange = (dayBilling?.grand_total || 0) - purchasesTotal - normalExpensesTotal - salariesTotal;
+    const netChange = Number(dayBilling?.grand_total || 0) - purchasesTotal - normalExpensesTotal - salariesTotal;
 
     // Category breakdown
     const categoryMap = {};
     dayExpenses.forEach(e => {
-      categoryMap[e.category] = (categoryMap[e.category] || 0) + e.amount;
+      const catLabel = e.category_name || e.category;
+      categoryMap[catLabel] = (categoryMap[catLabel] || 0) + Number(e.amount || 0);
     });
 
     const categoryList = Object.entries(categoryMap).map(([name, total]) => ({ name, total }));
@@ -62,10 +73,9 @@ export const Reports = () => {
   // WEEKLY REPORT LOGIC (Last 7 days relative to selectedDate)
   // ----------------------------------------------------
   const weeklyMetrics = useMemo(() => {
-    // Find index of selected date in ledger
-    const targetIdx = ledger.findIndex(l => l.date === selectedDate);
-    const startIndex = Math.max(0, targetIdx - 6);
-    const weekData = ledger.slice(startIndex, targetIdx + 1);
+    // Backend ledger is ordered descending (-date); take up to 7 days <= selectedDate in chronological order
+    const eligible = ledger.filter(l => l.date <= selectedDate);
+    const weekData = eligible.slice(0, 7).reverse();
 
     if (weekData.length === 0) return { hasData: false };
 
@@ -78,23 +88,28 @@ export const Reports = () => {
     let peakExpense = { date: '', amount: 0 };
 
     const chartData = weekData.map(d => {
-      totalRevenue += d.billing_total;
-      totalPurchases += d.purchase_total;
-      totalExpenses += d.expense_total;
-      totalSalaries += d.salary_total;
+      const rev = Number(d.billing_total || 0);
+      const pur = Number(d.purchase_total || 0);
+      const exp = Number(d.expense_total || 0);
+      const sal = Number(d.salary_total || 0);
 
-      const dayOutflow = d.purchase_total + d.expense_total + d.salary_total;
+      totalRevenue += rev;
+      totalPurchases += pur;
+      totalExpenses += exp;
+      totalSalaries += sal;
 
-      if (d.billing_total > peakRevenue.amount) {
-        peakRevenue = { date: d.date, amount: d.billing_total };
+      const dayOutflow = pur + exp + sal;
+
+      if (rev > peakRevenue.amount) {
+        peakRevenue = { date: d.date, amount: rev };
       }
       if (dayOutflow > peakExpense.amount) {
         peakExpense = { date: d.date, amount: dayOutflow };
       }
 
       return {
-        name: d.date.split('-').slice(2).join('/'), // DD
-        Revenue: d.billing_total,
+        name: d.date.split('-').slice(1).join('/'), // MM/DD
+        Revenue: rev,
         Expenses: dayOutflow
       };
     });
@@ -104,7 +119,8 @@ export const Reports = () => {
     const weekExpenses = expenses.filter(e => dateRange.includes(e.date));
     const catMap = {};
     weekExpenses.forEach(e => {
-      catMap[e.category] = (catMap[e.category] || 0) + e.amount;
+      const catLabel = e.category_name || e.category;
+      catMap[catLabel] = (catMap[catLabel] || 0) + Number(e.amount || 0);
     });
     const pieData = Object.entries(catMap).map(([name, value]) => ({ name, value }));
 
@@ -137,10 +153,15 @@ export const Reports = () => {
     const weekSums = [{ name: 'W1', Revenue: 0, Expenses: 0 }, { name: 'W2', Revenue: 0, Expenses: 0 }, { name: 'W3', Revenue: 0, Expenses: 0 }, { name: 'W4', Revenue: 0, Expenses: 0 }];
     
     monthData.forEach(d => {
-      revenue += d.billing_total;
-      purchasesAmt += d.purchase_total;
-      expensesAmt += d.expense_total;
-      salariesAmt += d.salary_total;
+      const rev = Number(d.billing_total || 0);
+      const pur = Number(d.purchase_total || 0);
+      const exp = Number(d.expense_total || 0);
+      const sal = Number(d.salary_total || 0);
+
+      revenue += rev;
+      purchasesAmt += pur;
+      expensesAmt += exp;
+      salariesAmt += sal;
 
       const dayStr = d.date.split('-')[2];
       const day = Number(dayStr);
@@ -150,8 +171,8 @@ export const Reports = () => {
       else if (day <= 21) weekIdx = 2;
       else weekIdx = 3;
 
-      weekSums[weekIdx].Revenue += d.billing_total;
-      weekSums[weekIdx].Expenses += d.purchase_total + d.expense_total + d.salary_total;
+      weekSums[weekIdx].Revenue += rev;
+      weekSums[weekIdx].Expenses += pur + exp + sal;
     });
 
     const netProfit = revenue - purchasesAmt - expensesAmt - salariesAmt;
@@ -160,7 +181,8 @@ export const Reports = () => {
     const monthExpenses = expenses.filter(e => e.date.startsWith(selectedMonth));
     const catMap = {};
     monthExpenses.forEach(e => {
-      catMap[e.category] = (catMap[e.category] || 0) + e.amount;
+      const catLabel = e.category_name || e.category;
+      catMap[catLabel] = (catMap[catLabel] || 0) + Number(e.amount || 0);
     });
     const pieData = Object.entries(catMap).map(([name, value]) => ({ name, value }));
 

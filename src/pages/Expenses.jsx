@@ -35,7 +35,7 @@ export const Expenses = () => {
     let result = [...expenses];
     
     if (selectedCategory !== 'ALL') {
-      result = result.filter(e => e.category === selectedCategory);
+      result = result.filter(e => (e.category_name || e.category) === selectedCategory);
     }
     if (minAmount) {
       result = result.filter(e => e.amount >= Number(minAmount));
@@ -46,10 +46,17 @@ export const Expenses = () => {
     return result;
   }, [expenses, selectedCategory, minAmount, maxAmount]);
 
+  const isFormValid = Boolean(
+    date &&
+    String(amount).trim() !== '' &&
+    Number(amount) > 0 &&
+    categoryName &&
+    paidTo.trim()
+  );
+
   const handleOpenForm = () => {
     setDate(new Date().toISOString().split('T')[0]);
-    // Set default category to first active category or Miscellaneous
-    setCategoryName(categories[0]?.name || 'Miscellaneous');
+    setCategoryName('');
     setAmount('');
     setPaidTo('');
     setNote('');
@@ -99,18 +106,21 @@ export const Expenses = () => {
     },
     {
       header: 'Category',
-      accessor: 'category',
+      accessor: 'category_name',
       sortable: true,
-      render: (row) => (
-        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-          row.category === 'Rent' ? 'bg-green-600/15 text-green-400' :
-          row.category === 'Electricity' ? 'bg-amber-500/10 text-amber-400' :
-          row.category === 'Salaries' ? 'bg-emerald-500/10 text-emerald-400' :
-          'bg-gray-500/15 text-gray-400'
-        }`}>
-          {row.category}
-        </span>
-      )
+      render: (row) => {
+        const catName = row.category_name || row.category;
+        return (
+          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+            catName === 'Rent' ? 'bg-green-600/15 text-green-400' :
+            catName === 'Electricity' ? 'bg-amber-500/10 text-amber-400' :
+            catName === 'Salaries' ? 'bg-emerald-500/10 text-emerald-400' :
+            'bg-gray-500/15 text-gray-400'
+          }`}>
+            {catName}
+          </span>
+        );
+      }
     },
     {
       header: 'Paid To',
@@ -284,10 +294,14 @@ export const Expenses = () => {
             <div>
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Category</label>
               <select 
+                required
                 value={categoryName}
                 onChange={(e) => setCategoryName(e.target.value)}
                 className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 text-white"
               >
+                <option value="" disabled>
+                  {categories.length === 0 ? 'No categories configured' : 'Select category...'}
+                </option>
                 {categories.map(c => (
                   <option key={c.id} value={c.name}>{c.name}</option>
                 ))}
@@ -353,7 +367,8 @@ export const Expenses = () => {
             </button>
             <button 
               type="submit"
-              className="px-5 py-2 bg-brand-primary hover:bg-green-600 text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
+              disabled={!isFormValid}
+              className="px-5 py-2 bg-brand-primary hover:bg-green-600 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-brand-primary text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
             >
               Save Expense
             </button>

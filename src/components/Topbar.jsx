@@ -1,8 +1,8 @@
-import React, { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { useNotesStore } from '../store/notesStore';
-import { Bell, LogOut, ArrowLeftRight, ShieldAlert, Key } from 'lucide-react';
+import { Bell, LogOut, ArrowLeftRight, ShieldAlert } from 'lucide-react';
 import { EntryFormModal } from './EntryFormModal';
 
 export const Topbar = () => {
@@ -88,17 +88,6 @@ export const Topbar = () => {
       setAuthError(useAuthStore.getState().error || 'Invalid credentials. Please try again.');
     }
     setIsSubmitting(false);
-  };
-
-  // Helper to suggest usernames based on role
-  const getRoleSuggestion = (role) => {
-    switch (role) {
-      case 'OWNER': return 'Try "rahul" (password: rahul1234) or another owner username.';
-      case 'MANAGER': return 'Try "pooja" (password: pooja1234) or another manager username.';
-      case 'STAFF': return 'Try "amit" (password: amit1234) or other cashier profiles.';
-      case 'DEFAULT': return 'Try "default" (password: default1234).';
-      default: return '';
-    }
   };
 
   return (
@@ -191,7 +180,7 @@ export const Topbar = () => {
                 required
                 value={usernameInput}
                 onChange={(e) => setUsernameInput(e.target.value)}
-                placeholder="e.g. rahul, amit, pooja"
+                placeholder="Enter username"
                 className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 text-white"
               />
             </div>
@@ -215,14 +204,6 @@ export const Topbar = () => {
               </div>
             )}
 
-            <div className="p-3 bg-brand-primary/10 border border-brand-primary/20 text-brand-primary text-[10px] rounded-xl flex gap-2">
-              <Key className="w-4 h-4 shrink-0 mt-0.5" />
-              <div>
-                <span className="font-bold block uppercase leading-none mb-1">Developer Helper Tip</span>
-                <span>{getRoleSuggestion(targetRole)}</span>
-              </div>
-            </div>
-
             <div className="flex gap-2 justify-end pt-2 border-t border-dark-border mt-5">
               <button 
                 type="button"
@@ -233,8 +214,8 @@ export const Topbar = () => {
               </button>
               <button 
                 type="submit"
-                disabled={isSubmitting}
-                className="px-5 py-2 bg-brand-primary hover:bg-green-600 disabled:opacity-50 text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
+                disabled={isSubmitting || !usernameInput.trim() || !passwordInput}
+                className="px-5 py-2 bg-brand-primary hover:bg-green-600 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-brand-primary text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
               >
                 {isSubmitting ? 'Verifying...' : 'Authenticate & Switch'}
               </button>

@@ -8,7 +8,7 @@ import { Landmark, Coins, Plus, AlertCircle, ArrowUpRight, ArrowDownRight } from
 
 export const CashFlow = () => {
   const currentUser = useAuthStore(state => state.currentUser);
-  const { ledger, adjustments, addAdjustment } = useFinanceStore();
+  const { ledger, billing, addAdjustment } = useFinanceStore();
 
   const [isOpen, setIsOpen] = useState(false);
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
@@ -18,12 +18,19 @@ export const CashFlow = () => {
 
   const isOwner = currentUser?.role === 'OWNER';
 
-  // Latest closing balance
-  const currentClosing = ledger.length > 0 ? Number(ledger[ledger.length - 1].closing_balance) : 0;
-  
-  // Custom split cash-in-hand vs bank (e.g. 45% Cash, 55% Bank)
-  const cashInHand = Math.round(currentClosing * 0.45);
-  const bankBalance = Math.round(currentClosing * 0.55);
+  // Backend returns ledger ordered by -date (index 0 is the latest closing balance)
+  const currentClosing = ledger.length > 0 ? Number(ledger[0].closing_balance || 0) : 0;
+
+  // Real cumulative Cash vs GPay/UPI sales totals from DailyBilling API data
+  const totalCashSales = billing.reduce((sum, b) => sum + Number(b.cash_amount || 0), 0);
+  const totalGpaySales = billing.reduce((sum, b) => sum + Number(b.gpay_amount || 0), 0);
+
+  const isFormValid = Boolean(
+    date &&
+    String(amount).trim() !== '' &&
+    Number(amount) > 0 &&
+    reason.trim()
+  );
 
   const handleFormSubmit = (e) => {
     e.preventDefault();
@@ -123,18 +130,18 @@ export const CashFlow = () => {
           description="Current total holdings balance"
         />
         <StatCard 
-          title="Cash In Hand" 
-          value={`₹${cashInHand.toLocaleString()}`}
+          title="Cash Billing Receipts" 
+          value={`₹${totalCashSales.toLocaleString()}`}
           icon={Coins}
           color="emerald"
-          description="Physical currency drawer (45%)"
+          description="Cumulative cash sales from DB"
         />
         <StatCard 
-          title="Bank Deposit accounts" 
-          value={`₹${bankBalance.toLocaleString()}`}
+          title="GPay / UPI Receipts" 
+          value={`₹${totalGpaySales.toLocaleString()}`}
           icon={Landmark}
           color="violet"
-          description="GPay & Bank accounts (55%)"
+          description="Cumulative GPay/UPI sales from DB"
         />
       </div>
 
@@ -237,7 +244,8 @@ export const CashFlow = () => {
             </button>
             <button 
               type="submit"
-              className="px-5 py-2 bg-brand-primary hover:bg-green-600 text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
+              disabled={!isFormValid}
+              className="px-5 py-2 bg-brand-primary hover:bg-green-600 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-brand-primary text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
             >
               Commit Adjustment
             </button>

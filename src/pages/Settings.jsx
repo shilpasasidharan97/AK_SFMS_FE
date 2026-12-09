@@ -16,7 +16,7 @@ export const Settings = () => {
   const [uName, setUName] = useState('');
   const [uUsername, setUUsername] = useState('');
   const [uEmail, setUEmail] = useState('');
-  const [uRole, setURole] = useState('MANAGER');
+  const [uRole, setURole] = useState('');
   const [uPassword, setUPassword] = useState('');
 
   // Category form states
@@ -94,6 +94,18 @@ export const Settings = () => {
     );
   }
 
+  const isUserFormValid = Boolean(
+    uName.trim() &&
+    uUsername.trim() &&
+    uEmail.trim() &&
+    uRole
+  );
+
+  const isCategoryFormValid = Boolean(
+    catName.trim() &&
+    (!catIsFixed || (String(catAmount).trim() !== '' && Number(catAmount) > 0))
+  );
+
   const handleUserSubmit = (e) => {
     e.preventDefault();
     createUser(uName, uUsername, uEmail, uRole, uPassword);
@@ -101,6 +113,7 @@ export const Settings = () => {
     setUName('');
     setUUsername('');
     setUEmail('');
+    setURole('');
     setUPassword('');
   };
 
@@ -193,14 +206,21 @@ export const Settings = () => {
               {categories.map(c => (
                 <div key={c.id} className="p-3 bg-white/2 border border-white/5 rounded-xl flex items-center justify-between text-xs">
                   <div>
-                    <span className="font-bold text-white block">{c.name}</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-bold text-white">{c.name}</span>
+                      {c.show_in_quick_expense && (
+                        <span className="text-[8px] text-brand-primary bg-brand-primary/10 px-1.5 py-0.5 rounded font-bold uppercase">
+                          Quick List
+                        </span>
+                      )}
+                    </div>
                     <span className="text-[9px] text-gray-500">
-                      {c.isFixed ? `Fixed: ₹${c.amount.toLocaleString()}/mo` : 'Variable Flow'}
+                      {c.is_fixed ? `Fixed: ₹${Number(c.fixed_amount || 0).toLocaleString()}/mo` : 'Variable Flow'}
                     </span>
                   </div>
-                  {/* Lock standard categories, only allow deleting custom ones */}
-                  {['Rent', 'Electricity', 'Salaries', 'Miscellaneous'].includes(c.name) ? (
-                    <span className="text-[8px] text-gray-600 font-bold uppercase bg-white/2 px-1.5 py-0.5 rounded">System Code</span>
+                  {/* Lock system categories configured in Django Super Admin */}
+                  {c.is_system ? (
+                    <span className="text-[8px] text-gray-500 font-bold uppercase bg-white/5 px-1.5 py-0.5 rounded">System Locked</span>
                   ) : (
                     <button 
                       onClick={() => deleteCategory(c.id, currentUser)}
@@ -265,7 +285,7 @@ export const Settings = () => {
               required
               value={uName}
               onChange={(e) => setUName(e.target.value)}
-              placeholder="Rahul"
+              placeholder="Enter full name"
               className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5"
             />
           </div>
@@ -277,7 +297,7 @@ export const Settings = () => {
               required
               value={uUsername}
               onChange={(e) => setUUsername(e.target.value)}
-              placeholder="rahul"
+              placeholder="Enter username"
               className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 mb-3"
             />
           </div>
@@ -289,7 +309,7 @@ export const Settings = () => {
               required
               value={uEmail}
               onChange={(e) => setUEmail(e.target.value)}
-              placeholder="rahul@sfms.com"
+              placeholder="user@example.com"
               className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5"
             />
           </div>
@@ -297,10 +317,12 @@ export const Settings = () => {
           <div>
             <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Account Role</label>
             <select 
+              required
               value={uRole}
               onChange={(e) => setURole(e.target.value)}
               className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 text-white"
             >
+              <option value="" disabled>Select role...</option>
               <option value="OWNER">Owner / Admin</option>
               <option value="MANAGER">Manager</option>
               <option value="STAFF">Staff</option>
@@ -322,7 +344,7 @@ export const Settings = () => {
             <ShieldCheck className="w-4.5 h-4.5 shrink-0 mt-0.5" />
             <div>
               <span className="font-bold block uppercase leading-none mb-1">Password Assignment Policy</span>
-              <span>If you assign a custom password, the user can log in with it immediately. If left blank, it defaults to: <span className="font-bold underline">first name in lowercase + 1234</span> (e.g. rahul1234).</span>
+              <span>If you assign a custom password, the user can log in with it immediately. If left blank, it defaults to: <span className="font-bold underline">name in lowercase + 1234</span>.</span>
             </div>
           </div>
 
@@ -336,7 +358,8 @@ export const Settings = () => {
             </button>
             <button 
               type="submit"
-              className="px-5 py-2 bg-brand-primary hover:bg-green-600 text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
+              disabled={!isUserFormValid}
+              className="px-5 py-2 bg-brand-primary hover:bg-green-600 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-brand-primary text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
             >
               Log Account Entry
             </button>
@@ -401,7 +424,8 @@ export const Settings = () => {
             </button>
             <button 
               type="submit"
-              className="px-5 py-2 bg-brand-primary hover:bg-green-600 text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
+              disabled={!isCategoryFormValid}
+              className="px-5 py-2 bg-brand-primary hover:bg-green-600 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-brand-primary text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
             >
               Save Category Code
             </button>
