@@ -3,11 +3,11 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { useNotesStore } from '../store/notesStore';
 import { useFinanceStore } from '../store/financeStore';
-import { Bell, LogOut, KeyRound, ShieldAlert, BadgeCheck } from 'lucide-react';
+import { Bell, LogOut, KeyRound, ShieldAlert, BadgeCheck, Menu } from 'lucide-react';
 import { EntryFormModal } from './EntryFormModal';
 import { getTodayLocalStr } from '../utils/dateUtils';
 
-export const Topbar = () => {
+export const Topbar = ({ onMenuClick }) => {
   const { currentUser, logout, changePassword } = useAuthStore();
   const { notes } = useNotesStore();
   const { setToast } = useFinanceStore();
@@ -89,19 +89,29 @@ export const Topbar = () => {
   };
 
   return (
-    <header className="h-16 fixed top-0 right-0 left-64 bg-glass border-b border-dark-border z-20 flex items-center justify-between px-6">
-      {/* Title */}
-      <div>
-        <h2 className="text-lg font-bold font-heading text-white tracking-wide">
+    <header className="h-16 fixed top-0 right-0 left-0 lg:left-64 bg-glass border-b border-dark-border z-20 flex items-center justify-between px-3 sm:px-6 gap-2">
+      {/* Hamburger (mobile/tablet) + Title */}
+      <div className="flex items-center gap-2 min-w-0">
+        {onMenuClick && (
+          <button
+            type="button"
+            onClick={onMenuClick}
+            aria-label="Open navigation menu"
+            className="lg:hidden p-2 -ml-1 rounded-lg text-gray-300 hover:text-white hover:bg-white/10 transition-colors shrink-0"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+        )}
+        <h2 className="text-sm sm:text-lg font-bold font-heading text-white tracking-wide truncate">
           {getPageTitle(location.pathname)}
         </h2>
       </div>
 
       {/* Actions */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
         {/* Designation / Role Badge */}
         <div
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-brand-primary/10 border border-brand-primary/30 text-brand-primary"
+          className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-brand-primary/10 border border-brand-primary/30 text-brand-primary"
           title={`Signed in as @${currentUser.username}`}
         >
           <BadgeCheck className="w-3.5 h-3.5" />
@@ -112,8 +122,9 @@ export const Topbar = () => {
         <button
           type="button"
           onClick={openPasswordModal}
-          className="relative flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-gray-300 hover:text-white hover:bg-white/5 border border-dark-border transition-colors"
+          className="relative flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-medium text-gray-300 hover:text-white hover:bg-white/5 border border-dark-border transition-colors"
           title={currentUser.is_first_login ? 'Recommended: update your initial password' : 'Change password'}
+          aria-label="Change Password"
         >
           <KeyRound className="w-3.5 h-3.5 text-brand-primary" />
           <span className="hidden sm:inline">Password</span>
@@ -135,16 +146,18 @@ export const Topbar = () => {
         </div>
 
         {/* Vertical line divider */}
-        <div className="h-6 w-px bg-dark-border"></div>
+        <div className="hidden sm:block h-6 w-px bg-dark-border"></div>
 
         {/* Logout */}
         <button
           type="button"
           onClick={handleLogout}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-gray-400 hover:text-rose-400 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 transition-all duration-200"
+          aria-label="Sign Out"
+          title="Sign Out"
+          className="flex items-center gap-1.5 px-2 sm:px-3 py-2 rounded-lg text-xs font-medium text-gray-400 hover:text-rose-400 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 transition-all duration-200"
         >
           <LogOut className="w-4 h-4" />
-          <span>Sign Out</span>
+          <span className="hidden sm:inline">Sign Out</span>
         </button>
       </div>
 

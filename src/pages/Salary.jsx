@@ -149,16 +149,16 @@ export const Salary = () => {
         </div>
 
         {/* Month Selector & Trigger */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
           <input
             type="month"
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(e.target.value)}
-            className="text-xs bg-glass-input rounded-xl px-3 py-2 text-white font-bold"
+            className="flex-1 sm:flex-none text-xs bg-glass-input rounded-xl px-3 py-2 text-white font-bold"
           />
           <button
             onClick={handleLoadSalaries}
-            className="bg-brand-primary hover:bg-green-600 text-white px-4 py-2 rounded-xl text-xs font-semibold font-heading shadow transition-colors"
+            className="flex-1 sm:flex-none bg-brand-primary hover:bg-green-600 text-white px-4 py-2 rounded-xl text-xs font-semibold font-heading shadow transition-colors whitespace-nowrap"
           >
             Compute Sheets
           </button>
@@ -223,15 +223,15 @@ export const Salary = () => {
       )}
 
       {/* Salary sheet log list */}
-      <div className="bg-glass border border-dark-border rounded-3xl p-6 shadow-2xl space-y-4">
+      <div className="bg-glass border border-dark-border rounded-3xl p-4 sm:p-6 shadow-2xl space-y-4">
         <h3 className="text-sm font-bold font-heading text-white border-b border-dark-border pb-2">
           Monthly Hourly Payout Sheet: {selectedMonth}
         </h3>
 
         <div className="border border-white/5 rounded-2xl overflow-x-auto bg-white/2">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full min-w-[760px] text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-dark-border bg-white/3">
+              <tr className="border-b border-dark-border bg-white/3 whitespace-nowrap">
                 <th className="px-5 py-4 text-gray-400 font-bold uppercase">Staff Name</th>
                 <th className="px-5 py-4 text-gray-400 font-bold uppercase">Hourly Rate</th>
                 <th className="px-5 py-4 text-gray-400 font-bold uppercase">Total Hours</th>
@@ -330,7 +330,7 @@ export const Salary = () => {
         >
           <form onSubmit={handleDisburseSubmit} className="space-y-4">
             {/* Balance Summary Banner */}
-            <div className="grid grid-cols-3 gap-2 p-3 bg-white/3 border border-white/10 rounded-xl text-center">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-3 bg-white/3 border border-white/10 rounded-xl text-center">
               <div>
                 <span className="block text-[9px] uppercase text-gray-400">Net Payable</span>
                 <span className="text-xs font-bold text-white">₹{Number(activeSalary.net || 0).toLocaleString()}</span>
@@ -362,7 +362,7 @@ export const Salary = () => {
 
             <div>
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1">Payment Mode</label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setPaymentMode('BANK_TRANSFER')}
@@ -398,7 +398,7 @@ export const Salary = () => {
             </div>
 
             <div>
-              <div className="flex items-center justify-between mb-1">
+              <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
                 <label className="block text-[10px] uppercase font-semibold text-gray-400">Amount Paying Now (₹)</label>
                 <button
                   type="button"

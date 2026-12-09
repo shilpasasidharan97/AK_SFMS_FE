@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 import { useFinanceStore } from '../store/financeStore';
@@ -9,6 +9,7 @@ import { useAuthStore } from '../store/authStore';
 import { AlertCircle, CheckCircle2, AlertTriangle, Info } from 'lucide-react';
 
 export const Layout = ({ children }) => {
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const toast = useFinanceStore(state => state.toast);
   const currentUser = useAuthStore(state => state.currentUser);
 
@@ -94,23 +95,23 @@ export const Layout = ({ children }) => {
 
   return (
     <div className="min-h-screen bg-dark-bg grid-bg flex">
-      {/* Navigation sidebar */}
-      <Sidebar />
+      {/* Navigation sidebar (drawer on mobile/tablet, fixed on lg+) */}
+      <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
 
       {/* Primary viewport wrapper */}
-      <div className="flex-1 pl-64 flex flex-col min-h-screen">
+      <div className="flex-1 lg:pl-64 flex flex-col min-h-screen min-w-0">
         {/* Header toolbar */}
-        <Topbar />
+        <Topbar onMenuClick={() => setIsSidebarOpen(prev => !prev)} />
 
         {/* Render child pages */}
-        <main className="flex-1 mt-16 p-6 overflow-y-auto">
+        <main className="flex-1 mt-16 p-3 sm:p-5 lg:p-6 overflow-y-auto">
           {children}
         </main>
       </div>
 
       {/* Global reactive toast indicator */}
       {toast && (
-        <div className={`fixed top-4 right-4 z-50 px-4 py-3.5 rounded-xl shadow-2xl border flex items-center gap-3 animate-fade-in ${
+        <div className={`fixed top-4 right-4 left-4 sm:left-auto max-w-[calc(100vw-2rem)] sm:max-w-sm z-[60] px-4 py-3.5 rounded-xl shadow-2xl border flex items-center gap-3 animate-fade-in ${
           toast.type === 'success' ? 'bg-emerald-950/90 border-emerald-500/25 text-emerald-400' :
           toast.type === 'warning' ? 'bg-amber-950/90 border-amber-500/25 text-amber-400' :
           toast.type === 'error' ? 'bg-rose-950/90 border-rose-500/25 text-rose-400' :

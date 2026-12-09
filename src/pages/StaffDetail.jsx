@@ -496,13 +496,13 @@ export const StaffDetail = () => {
         </div>
 
         {/* Right Column: Tab View boards */}
-        <div className="lg:col-span-2 bg-glass border border-dark-border rounded-3xl p-6 shadow-xl flex flex-col justify-between min-h-[50vh]">
+        <div className="lg:col-span-2 bg-glass border border-dark-border rounded-3xl p-4 sm:p-6 shadow-xl flex flex-col justify-between min-h-[50vh] min-w-0">
           <div>
             {/* Tab switchers */}
-            <div className="flex border-b border-dark-border gap-4 mb-6">
+            <div className="flex border-b border-dark-border gap-4 mb-6 overflow-x-auto whitespace-nowrap">
               <button
                 onClick={() => setActiveTab('attendance')}
-                className={`pb-2.5 text-xs font-bold font-heading transition-colors border-b-2 px-1 flex items-center gap-1.5 ${
+                className={`shrink-0 pb-2.5 text-xs font-bold font-heading transition-colors border-b-2 px-1 flex items-center gap-1.5 ${
                   effectiveActiveTab === 'attendance' ? 'border-brand-primary text-brand-primary' : 'border-transparent text-gray-400 hover:text-gray-200'
                 }`}
               >
@@ -512,7 +512,7 @@ export const StaffDetail = () => {
               {hasSalaryOrAdvanceHistory && (
                 <button
                   onClick={() => setActiveTab('salary')}
-                  className={`pb-2.5 text-xs font-bold font-heading transition-colors border-b-2 px-1 flex items-center gap-1.5 ${
+                  className={`shrink-0 pb-2.5 text-xs font-bold font-heading transition-colors border-b-2 px-1 flex items-center gap-1.5 ${
                     effectiveActiveTab === 'salary' ? 'border-brand-primary text-brand-primary' : 'border-transparent text-gray-400 hover:text-gray-200'
                   }`}
                 >
@@ -534,7 +534,7 @@ export const StaffDetail = () => {
                     >
                       &lt;
                     </button>
-                    <h3 className="text-xs font-bold text-white uppercase tracking-wider font-heading px-1 min-w-32 text-center">
+                    <h3 className="text-xs font-bold text-white uppercase tracking-wider font-heading px-1 min-w-[110px] sm:min-w-32 text-center">
                       {(() => {
                         const [y, m] = calendarMonthStr.split('-').map(Number);
                         return new Date(y, m - 1, 1).toLocaleString('default', { month: 'long', year: 'numeric' });
@@ -560,8 +560,8 @@ export const StaffDetail = () => {
                 </div>
 
                 {/* Monthly Hours & Gross Summary */}
-                <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5 p-3.5 bg-white/2 border border-white/5 rounded-2xl text-[10px] text-gray-400 text-center font-bold">
-                  <div className="col-span-2 sm:col-span-2 bg-brand-primary/10 border border-brand-primary/20 rounded-xl py-2 px-3 text-left flex items-center justify-between">
+                <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2.5 p-3.5 bg-white/2 border border-white/5 rounded-2xl text-[10px] text-gray-400 text-center font-bold">
+                  <div className="col-span-2 sm:col-span-4 md:col-span-2 bg-brand-primary/10 border border-brand-primary/20 rounded-xl py-2 px-3 text-left flex items-center justify-between gap-2">
                     <div>
                       <span className="block text-[9px] uppercase text-brand-primary">Approved Hours</span>
                       <span className="text-sm font-bold text-white">{formatHours(attendanceStats.totalApprovedHours)} hrs</span>
@@ -598,7 +598,8 @@ export const StaffDetail = () => {
                 )}
 
                 {/* Calendar grid (Mon - Sun headers) */}
-                <div className="grid grid-cols-7 gap-1.5 text-center mt-2">
+                <div className="overflow-x-auto pb-1">
+                <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center mt-2 min-w-[290px]">
                   {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => (
                     <div key={day} className="text-[10px] font-bold text-gray-500 py-1">{day}</div>
                   ))}
@@ -642,12 +643,12 @@ export const StaffDetail = () => {
                     return (
                       <div
                         key={idx}
-                        className={`h-14 rounded-xl flex flex-col items-center justify-center font-sans relative select-none px-1 ${cellClass}`}
+                        className={`h-11 sm:h-14 rounded-xl flex flex-col items-center justify-center font-sans relative select-none px-0.5 sm:px-1 ${cellClass}`}
                         title={tooltipText}
                       >
-                        <span className="text-xs font-bold leading-none">{cell.day}</span>
+                        <span className="text-[11px] sm:text-xs font-bold leading-none">{cell.day}</span>
                         {cell.day && cell.status !== 'UNMARKED' && (
-                          <span className="text-[9px] font-bold mt-1 opacity-90 leading-none">
+                          <span className="text-[8px] sm:text-[9px] font-bold mt-1 opacity-90 leading-none">
                             {cell.approvalStatus === 'PENDING'
                               ? `~${formatHours(cell.hoursWorked)}h`
                               : cell.approvalStatus === 'REJECTED'
@@ -666,6 +667,7 @@ export const StaffDetail = () => {
                     );
                   })}
                 </div>
+                </div>
               </div>
             )}
 
@@ -676,9 +678,9 @@ export const StaffDetail = () => {
                   <div className="space-y-2">
                     <h4 className="text-[11px] font-bold uppercase tracking-wider text-gray-400">Computed Salary Slips</h4>
                     <div className="border border-dark-border rounded-2xl overflow-x-auto bg-white/1">
-                      <table className="w-full text-left border-collapse text-xs">
+                      <table className="w-full min-w-[640px] text-left border-collapse text-xs">
                         <thead>
-                          <tr className="border-b border-dark-border bg-white/2">
+                          <tr className="border-b border-dark-border bg-white/2 whitespace-nowrap">
                             <th className="px-4 py-3 text-gray-400 font-bold uppercase">Month</th>
                             <th className="px-4 py-3 text-gray-400 font-bold uppercase">Rate</th>
                             <th className="px-4 py-3 text-gray-400 font-bold uppercase">Total Hours</th>
@@ -782,9 +784,9 @@ export const StaffDetail = () => {
                   <div className="space-y-2">
                     <h4 className="text-[11px] font-bold uppercase tracking-wider text-gray-400">Advance Payments History</h4>
                     <div className="border border-dark-border rounded-2xl overflow-x-auto bg-white/1">
-                      <table className="w-full text-left border-collapse text-xs">
+                      <table className="w-full min-w-[640px] text-left border-collapse text-xs">
                         <thead>
-                          <tr className="border-b border-dark-border bg-white/2">
+                          <tr className="border-b border-dark-border bg-white/2 whitespace-nowrap">
                             <th className="px-4 py-3 text-gray-400 font-bold uppercase">Date</th>
                             <th className="px-4 py-3 text-gray-400 font-bold uppercase">Amount</th>
                             <th className="px-4 py-3 text-gray-400 font-bold uppercase">Repaid</th>
@@ -835,7 +837,7 @@ export const StaffDetail = () => {
             {editNameError && <p className="text-[10px] text-rose-400 mt-1">{editNameError}</p>}
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Phone Number (10 digits)</label>
               <input
@@ -865,7 +867,7 @@ export const StaffDetail = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Designation</label>
               <select
@@ -926,7 +928,7 @@ export const StaffDetail = () => {
         <form onSubmit={handleAdvanceSubmit} className="space-y-4">
           <div>
             <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Payment Mode</label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setAdvPaymentMode('BANK_TRANSFER')}
@@ -959,7 +961,7 @@ export const StaffDetail = () => {
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Date Disbursed</label>
               <input
@@ -1043,7 +1045,7 @@ export const StaffDetail = () => {
               setPayRecord(null);
             }
           }} className="space-y-4 text-left">
-            <div className="grid grid-cols-3 gap-2 p-3 bg-white/3 border border-white/10 rounded-xl text-center">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-3 bg-white/3 border border-white/10 rounded-xl text-center">
               <div>
                 <span className="block text-[9px] uppercase text-gray-400">Net Payable</span>
                 <span className="text-xs font-bold text-white">₹{Number(payRecord.net || 0).toLocaleString()}</span>
@@ -1074,7 +1076,7 @@ export const StaffDetail = () => {
 
             <div>
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1">Payment Mode</label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setPayMode('BANK_TRANSFER')}

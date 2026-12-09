@@ -285,7 +285,7 @@ export const Customers = () => {
         </div>
         <button
           onClick={openAddCustomerModal}
-          className="flex items-center justify-center gap-2 bg-brand-primary hover:bg-green-600 text-white px-4 py-2.5 rounded-xl text-xs font-semibold font-heading shadow-lg shadow-green-500/20 transition-all duration-200"
+          className="w-full sm:w-auto shrink-0 flex items-center justify-center gap-2 bg-brand-primary hover:bg-green-600 text-white px-4 py-2.5 rounded-xl text-xs font-semibold font-heading shadow-lg shadow-green-500/20 transition-all duration-200"
         >
           <Plus className="w-4 h-4" />
           <span>Add New Customer</span>
@@ -349,7 +349,7 @@ export const Customers = () => {
             className="w-full text-xs bg-glass-input rounded-xl pl-9 pr-3 py-2 text-white"
           />
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {[
             { id: 'ALL', label: `All (${customers.length})` },
             { id: 'DUE', label: `Balance Due (${metrics.dueCustomersCount})` },
@@ -463,8 +463,8 @@ export const Customers = () => {
                 </div>
 
                 {/* Card Footer Actions */}
-                <div className="mt-4 pt-3 border-t border-dark-border flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
+                <div className="mt-4 pt-3 border-t border-dark-border flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       onClick={(e) => openQuickSaleModal(e, customer)}
@@ -590,7 +590,7 @@ export const Customers = () => {
       >
         {saleTargetCustomer && (
           <form onSubmit={handleSaleSubmit} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
                   Date *
@@ -641,7 +641,7 @@ export const Customers = () => {
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
                 Payment Option *
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {[
                   { value: 'CREDIT', label: 'Full Credit' },
                   { value: 'PARTIAL', label: 'Partial Paid' },
@@ -702,7 +702,7 @@ export const Customers = () => {
                   <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
                     Payment Mode *
                   </label>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     {PAYMENT_MODES.map(mode => (
                       <button
                         key={mode.value}
@@ -784,7 +784,7 @@ export const Customers = () => {
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
                   Payment Date *
@@ -832,7 +832,7 @@ export const Customers = () => {
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
                 Payment Mode *
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {PAYMENT_MODES.map(mode => (
                   <button
                     key={mode.value}

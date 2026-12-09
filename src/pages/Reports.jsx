@@ -157,26 +157,26 @@ export const Reports = () => {
         </div>
 
         {/* Tab Controls */}
-        <div className="flex bg-glass border border-dark-border p-1 rounded-2xl gap-1">
-          <button 
+        <div className="grid grid-cols-3 sm:flex w-full sm:w-auto bg-glass border border-dark-border p-1 rounded-2xl gap-1">
+          <button
             onClick={() => setActiveTab('daily')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold font-heading transition-colors ${
+            className={`px-2 sm:px-4 py-2 rounded-xl text-xs font-semibold font-heading whitespace-nowrap transition-colors ${
               activeTab === 'daily' ? 'bg-brand-primary text-white' : 'text-gray-400 hover:text-gray-200'
             }`}
           >
             Daily Summary
           </button>
-          <button 
+          <button
             onClick={() => setActiveTab('weekly')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold font-heading transition-colors ${
+            className={`px-2 sm:px-4 py-2 rounded-xl text-xs font-semibold font-heading whitespace-nowrap transition-colors ${
               activeTab === 'weekly' ? 'bg-brand-primary text-white' : 'text-gray-400 hover:text-gray-200'
             }`}
           >
             Weekly Charts
           </button>
-          <button 
+          <button
             onClick={() => setActiveTab('monthly')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold font-heading transition-colors ${
+            className={`px-2 sm:px-4 py-2 rounded-xl text-xs font-semibold font-heading whitespace-nowrap transition-colors ${
               activeTab === 'monthly' ? 'bg-brand-primary text-white' : 'text-gray-400 hover:text-gray-200'
             }`}
           >
@@ -191,10 +191,10 @@ export const Reports = () => {
       {activeTab === 'daily' && (
         <div className="space-y-6">
           <div className="flex items-center gap-3 bg-glass border border-dark-border p-4 rounded-2xl justify-between flex-wrap">
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <Calendar className="w-5 h-5 text-brand-primary" />
               <span className="text-xs text-gray-300 font-semibold">Select Report Date:</span>
-              <input 
+              <input
                 type="date"
                 max={todayStr}
                 value={selectedDate}
@@ -204,15 +204,15 @@ export const Reports = () => {
             </div>
 
             {activeData?.has_data ? (
-              <div className="flex gap-2">
-                <button 
+              <div className="flex flex-wrap gap-2">
+                <button
                   onClick={handlePdfPrintExport}
                   className="flex items-center gap-1.5 px-3.5 py-2 border border-dark-border bg-white/3 hover:bg-white/5 text-gray-300 hover:text-white rounded-xl text-xs font-semibold transition-colors"
                 >
                   <FileText className="w-4 h-4 text-brand-danger" />
                   <span>Print / PDF</span>
                 </button>
-                <button 
+                <button
                   onClick={handleCsvExport}
                   className="flex items-center gap-1.5 px-3.5 py-2 border border-dark-border bg-white/3 hover:bg-white/5 text-gray-300 hover:text-white rounded-xl text-xs font-semibold transition-colors"
                 >
@@ -228,30 +228,30 @@ export const Reports = () => {
           {activeData?.has_data && (
             <div className="space-y-6">
               {/* Daily metrics widgets */}
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-                <StatCard 
-                  title="Daily Sales Revenue" 
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <StatCard
+                  title="Daily Sales Revenue"
                   value={`₹${Number(activeData.grand_total || 0).toLocaleString()}`}
                   icon={TrendingUp}
                   color="emerald"
                   description={`${activeData.bills || 0} sales logged`}
                 />
-                <StatCard 
-                  title="Supplier Purchases" 
+                <StatCard
+                  title="Supplier Purchases"
                   value={`₹${Number(activeData.purchases_total || 0).toLocaleString()}`}
                   icon={Wallet}
                   color="amber"
                   description="Goods and inventory"
                 />
-                <StatCard 
-                  title="Operational Expenses" 
+                <StatCard
+                  title="Operational Expenses"
                   value={`₹${Number(activeData.total_expenses || 0).toLocaleString()}`}
                   icon={Wallet}
                   color="rose"
                   description="Rent, snacks, salaries"
                 />
-                <StatCard 
-                  title="Net Flow" 
+                <StatCard
+                  title="Net Flow"
                   value={`${Number(activeData.net_change || 0) >= 0 ? '+' : ''}₹${Number(activeData.net_change || 0).toLocaleString()}`}
                   icon={BarChart3}
                   color={Number(activeData.net_change || 0) >= 0 ? 'emerald' : 'rose'}
@@ -312,10 +312,10 @@ export const Reports = () => {
       {activeTab === 'weekly' && (
         <div className="space-y-6">
           <div className="flex items-center gap-3 bg-glass border border-dark-border p-4 rounded-2xl justify-between flex-wrap">
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <Calendar className="w-5 h-5 text-brand-primary" />
               <span className="text-xs text-gray-300 font-semibold">7-Day Window Ending:</span>
-              <input 
+              <input
                 type="date"
                 max={todayStr}
                 value={selectedDate}
@@ -325,15 +325,15 @@ export const Reports = () => {
             </div>
 
             {activeData?.has_data && (
-              <div className="flex gap-2">
-                <button 
+              <div className="flex flex-wrap gap-2">
+                <button
                   onClick={handlePdfPrintExport}
                   className="flex items-center gap-1.5 px-3.5 py-2 border border-dark-border bg-white/3 hover:bg-white/5 text-gray-300 hover:text-white rounded-xl text-xs font-semibold transition-colors"
                 >
                   <FileText className="w-4 h-4 text-brand-danger" />
                   <span>Print / PDF</span>
                 </button>
-                <button 
+                <button
                   onClick={handleCsvExport}
                   className="flex items-center gap-1.5 px-3.5 py-2 border border-dark-border bg-white/3 hover:bg-white/5 text-gray-300 hover:text-white rounded-xl text-xs font-semibold transition-colors"
                 >
@@ -347,11 +347,11 @@ export const Reports = () => {
           {activeData?.has_data ? (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* 7-Day Performance Graph */}
-              <div className="lg:col-span-2 bg-glass border border-dark-border rounded-3xl p-5 shadow-xl">
+              <div className="lg:col-span-2 bg-glass border border-dark-border rounded-3xl p-4 sm:p-5 shadow-xl min-w-0">
                 <h3 className="text-xs font-bold text-white uppercase tracking-wider mb-4">7-Day Sales vs Expenses Trend</h3>
-                <div className="h-64">
+                <div className="h-56 sm:h-64">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={activeData.chart_data || []} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                    <BarChart data={activeData.chart_data || []} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
                       <XAxis dataKey="name" stroke="#6b7280" fontSize={10} tickLine={false} />
                       <YAxis stroke="#6b7280" fontSize={10} tickLine={false} />
@@ -392,13 +392,13 @@ export const Reports = () => {
 
                 {/* Peak Highlights */}
                 <div className="bg-white/2 border border-white/5 rounded-xl p-3 text-[11px] space-y-1.5 mt-4">
-                  <div className="flex justify-between">
+                  <div className="flex flex-wrap justify-between gap-1">
                     <span className="text-gray-400">Peak Sales Date:</span>
                     <span className="text-brand-success font-bold">
                       {activeData.peak_revenue?.date || '—'} (₹{Number(activeData.peak_revenue?.amount || 0).toLocaleString()})
                     </span>
                   </div>
-                  <div className="flex justify-between">
+                  <div className="flex flex-wrap justify-between gap-1">
                     <span className="text-gray-400">Peak Outflow Date:</span>
                     <span className="text-brand-danger font-bold">
                       {activeData.peak_expense?.date || '—'} (₹{Number(activeData.peak_expense?.amount || 0).toLocaleString()})
@@ -421,10 +421,10 @@ export const Reports = () => {
       {activeTab === 'monthly' && (
         <div className="space-y-6">
           <div className="flex items-center gap-3 bg-glass border border-dark-border p-4 rounded-2xl justify-between flex-wrap">
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <Calendar className="w-5 h-5 text-brand-primary" />
               <span className="text-xs text-gray-300 font-semibold">Select Month:</span>
-              <input 
+              <input
                 type="month"
                 max={currentMonthStr}
                 value={selectedMonth}
@@ -432,18 +432,18 @@ export const Reports = () => {
                 className="text-xs bg-glass-input rounded-xl px-3 py-2 text-white font-bold"
               />
             </div>
-            
+
             {/* Export downloads options */}
             {activeData?.has_data && (
-              <div className="flex gap-2">
-                <button 
+              <div className="flex flex-wrap gap-2">
+                <button
                   onClick={handlePdfPrintExport}
                   className="flex items-center gap-1.5 px-3.5 py-2 border border-dark-border bg-white/3 hover:bg-white/5 text-gray-300 hover:text-white rounded-xl text-xs font-semibold transition-colors"
                 >
                   <FileText className="w-4 h-4 text-brand-danger" />
                   <span>Print / PDF</span>
                 </button>
-                <button 
+                <button
                   onClick={handleCsvExport}
                   className="flex items-center gap-1.5 px-3.5 py-2 border border-dark-border bg-white/3 hover:bg-white/5 text-gray-300 hover:text-white rounded-xl text-xs font-semibold transition-colors"
                 >
@@ -457,30 +457,30 @@ export const Reports = () => {
           {activeData?.has_data ? (
             <div className="space-y-6">
               {/* Monthly stats cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-                <StatCard 
-                  title="Monthly Revenue" 
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <StatCard
+                  title="Monthly Revenue"
                   value={`₹${Number(activeData.revenue || 0).toLocaleString()}`}
                   icon={TrendingUp}
                   color="emerald"
                   description="Cumulative sales ledger income"
                 />
-                <StatCard 
-                  title="Purchases Outflow" 
+                <StatCard
+                  title="Purchases Outflow"
                   value={`₹${Number(activeData.purchases_amt || 0).toLocaleString()}`}
                   icon={Wallet}
                   color="amber"
                   description="Supplier bulk + shop direct"
                 />
-                <StatCard 
-                  title="Operational Expenses" 
+                <StatCard
+                  title="Operational Expenses"
                   value={`₹${Number(activeData.expenses_amt || 0).toLocaleString()}`}
                   icon={Wallet}
                   color="rose"
                   description="Fixed costs & salary payouts"
                 />
-                <StatCard 
-                  title="Monthly Net Profit" 
+                <StatCard
+                  title="Monthly Net Profit"
                   value={`₹${Number(activeData.net_profit || 0).toLocaleString()}`}
                   icon={BarChart3}
                   color={Number(activeData.net_profit || 0) >= 0 ? 'emerald' : 'rose'}
@@ -490,13 +490,13 @@ export const Reports = () => {
 
               {/* Chart trends and category pies split */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                
+
                 {/* Week trend Line chart */}
-                <div className="lg:col-span-2 bg-glass border border-dark-border rounded-3xl p-5 shadow-xl">
+                <div className="lg:col-span-2 bg-glass border border-dark-border rounded-3xl p-4 sm:p-5 shadow-xl min-w-0">
                   <h3 className="text-xs font-bold text-white uppercase tracking-wider mb-4">Week over Week Performance Trend</h3>
-                  <div className="h-64">
+                  <div className="h-56 sm:h-64">
                     <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={activeData.week_sums || []} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                      <LineChart data={activeData.week_sums || []} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
                         <XAxis dataKey="name" stroke="#6b7280" fontSize={10} tickLine={false} />
                         <YAxis stroke="#6b7280" fontSize={10} tickLine={false} />
@@ -512,7 +512,7 @@ export const Reports = () => {
                 {/* Pie Chart categories split */}
                 <div className="bg-glass border border-dark-border rounded-3xl p-5 shadow-xl flex flex-col justify-between">
                   <h3 className="text-xs font-bold text-white uppercase tracking-wider border-b border-dark-border pb-2 mb-2">Category Wise Distribution</h3>
-                  
+
                   {(activeData.pie_data || []).length > 0 ? (
                     <>
                       <div className="h-44 relative flex items-center justify-center">

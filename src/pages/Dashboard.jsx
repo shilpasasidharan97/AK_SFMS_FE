@@ -232,8 +232,8 @@ export const Dashboard = () => {
         {/* Row 2: Charts and Pinned Notes */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Revenue Chart */}
-          <div className="lg:col-span-2 bg-glass border border-dark-border rounded-3xl p-5 shadow-xl">
-            <div className="flex items-center justify-between mb-4">
+          <div className="lg:col-span-2 bg-glass border border-dark-border rounded-3xl p-4 sm:p-5 shadow-xl min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <h3 className="text-sm font-bold font-heading text-white">7-Day Financial Performance</h3>
               <button 
                 onClick={() => navigate('/reports')}
@@ -243,9 +243,9 @@ export const Dashboard = () => {
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
-            <div className="h-64">
+            <div className="h-56 sm:h-64">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                <BarChart data={chartData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
                   <XAxis dataKey="name" stroke="#6b7280" fontSize={10} tickLine={false} />
                   <YAxis stroke="#6b7280" fontSize={10} tickLine={false} />
@@ -282,9 +282,9 @@ export const Dashboard = () => {
                 {pinnedNotes.length > 0 ? (
                   pinnedNotes.map(note => (
                     <div key={note.id} className="p-3 bg-white/3 border border-white/5 rounded-xl text-xs space-y-1">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-white">{note.title}</span>
-                        <span className="text-[9px] text-brand-primary uppercase font-bold bg-brand-primary/10 px-2 py-0.5 rounded-full">{note.assigned_to}</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-white truncate">{note.title}</span>
+                        <span className="text-[9px] text-brand-primary uppercase font-bold bg-brand-primary/10 px-2 py-0.5 rounded-full shrink-0">{note.assigned_to}</span>
                       </div>
                       <p className="text-gray-400 text-[11px] leading-relaxed">{note.body}</p>
                     </div>
@@ -309,33 +309,33 @@ export const Dashboard = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <button 
             onClick={() => navigate('/billing')}
-            className="p-4 bg-gradient-to-tr from-brand-primary/10 to-emerald-500/5 hover:from-brand-primary/20 hover:to-emerald-500/10 border border-brand-primary/20 hover:border-brand-primary/40 rounded-2xl flex items-center justify-between text-left transition-all duration-300 group"
+            className="p-4 bg-gradient-to-tr from-brand-primary/10 to-emerald-500/5 hover:from-brand-primary/20 hover:to-emerald-500/10 border border-brand-primary/20 hover:border-brand-primary/40 rounded-2xl flex items-center justify-between gap-3 text-left transition-all duration-300 group"
           >
-            <div>
+            <div className="min-w-0">
               <h4 className="text-sm font-bold text-white">Manage Daily Billing</h4>
               <p className="text-xs text-gray-400 mt-1">Review bill counts, cash payments, & UPI logs</p>
             </div>
-            <PlusCircle className="w-6 h-6 text-brand-primary group-hover:scale-110 transition-transform" />
+            <PlusCircle className="w-6 h-6 shrink-0 text-brand-primary group-hover:scale-110 transition-transform" />
           </button>
           <button 
             onClick={() => navigate('/attendance')}
-            className="p-4 bg-gradient-to-tr from-emerald-500/10 to-teal-500/5 hover:from-emerald-500/20 hover:to-teal-500/10 border border-emerald-500/20 hover:border-emerald-500/40 rounded-2xl flex items-center justify-between text-left transition-all duration-300 group"
+            className="p-4 bg-gradient-to-tr from-emerald-500/10 to-teal-500/5 hover:from-emerald-500/20 hover:to-teal-500/10 border border-emerald-500/20 hover:border-emerald-500/40 rounded-2xl flex items-center justify-between gap-3 text-left transition-all duration-300 group"
           >
-            <div>
+            <div className="min-w-0">
               <h4 className="text-sm font-bold text-white">Record Attendance</h4>
               <p className="text-xs text-gray-400 mt-1">Submit bulk checklist grids for employee status</p>
             </div>
-            <PlusCircle className="w-6 h-6 text-brand-success group-hover:scale-110 transition-transform" />
+            <PlusCircle className="w-6 h-6 shrink-0 text-brand-success group-hover:scale-110 transition-transform" />
           </button>
           <button 
             onClick={() => navigate('/salary')}
-            className="p-4 bg-gradient-to-tr from-amber-500/10 to-yellow-500/5 hover:from-amber-500/20 hover:to-yellow-500/10 border border-amber-500/20 hover:border-amber-500/40 rounded-2xl flex items-center justify-between text-left transition-all duration-300 group"
+            className="p-4 bg-gradient-to-tr from-amber-500/10 to-yellow-500/5 hover:from-amber-500/20 hover:to-yellow-500/10 border border-amber-500/20 hover:border-amber-500/40 rounded-2xl flex items-center justify-between gap-3 text-left transition-all duration-300 group"
           >
-            <div>
+            <div className="min-w-0">
               <h4 className="text-sm font-bold text-white">Process Salaries</h4>
               <p className="text-xs text-gray-400 mt-1">Calculate gross payouts & deduct outstanding loans</p>
             </div>
-            <PlusCircle className="w-6 h-6 text-brand-warning group-hover:scale-110 transition-transform" />
+            <PlusCircle className="w-6 h-6 shrink-0 text-brand-warning group-hover:scale-110 transition-transform" />
           </button>
         </div>
       </div>
@@ -385,7 +385,7 @@ export const Dashboard = () => {
         {/* Row 2: Manager Shortcuts & Notes */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Quick Shortcuts */}
-          <div className="lg:col-span-2 bg-glass border border-dark-border rounded-3xl p-6 shadow-xl space-y-4">
+          <div className="lg:col-span-2 bg-glass border border-dark-border rounded-3xl p-4 sm:p-6 shadow-xl space-y-4">
             <h3 className="text-sm font-bold font-heading text-white border-b border-dark-border pb-2">Operational Tasks</h3>
             
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -442,9 +442,9 @@ export const Dashboard = () => {
               {pinnedNotes.length > 0 ? (
                 pinnedNotes.map(note => (
                   <div key={note.id} className="p-3 bg-white/3 border border-white/5 rounded-xl text-xs">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="font-bold text-white">{note.title}</span>
-                      <span className="text-[8px] font-bold bg-brand-primary/10 text-brand-primary px-1.5 py-0.5 rounded-full">{note.assigned_to}</span>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span className="font-bold text-white truncate">{note.title}</span>
+                      <span className="text-[8px] font-bold bg-brand-primary/10 text-brand-primary px-1.5 py-0.5 rounded-full shrink-0">{note.assigned_to}</span>
                     </div>
                     <p className="text-gray-400 text-[11px] leading-relaxed">{note.body}</p>
                   </div>
@@ -460,7 +460,7 @@ export const Dashboard = () => {
         {showQuickExpense && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
             <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowQuickExpense(false)}></div>
-            <form onSubmit={handleManagerExpenseSubmit} className="relative w-full max-w-sm bg-slate-900 border border-white/10 rounded-2xl shadow-2xl p-6 space-y-4 z-10 animate-fade-in">
+            <form onSubmit={handleManagerExpenseSubmit} className="relative w-full max-w-sm bg-slate-900 border border-white/10 rounded-2xl shadow-2xl p-4 sm:p-6 max-h-[90vh] overflow-y-auto space-y-4 z-10 animate-fade-in">
               <h3 className="text-sm font-bold font-heading text-white border-b border-dark-border pb-2">Quick Log Expense</h3>
               
               <div>
@@ -540,9 +540,9 @@ export const Dashboard = () => {
   // 3. STAFF VIEW LAYOUT
   if (role === 'STAFF') {
     return (
-      <div className="space-y-6 max-w-xl mx-auto animate-fade-in mt-6">
+      <div className="space-y-6 max-w-xl mx-auto animate-fade-in mt-2 sm:mt-6">
         {/* Today's Sales Status summary */}
-        <div className="bg-glass border border-dark-border rounded-3xl p-5 flex items-center justify-between">
+        <div className="bg-glass border border-dark-border rounded-3xl p-4 sm:p-5 flex items-center justify-between gap-3">
           <div>
             <span className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">Today's Sales Count</span>
             <h2 className="text-xl font-bold font-heading text-white mt-1">
@@ -557,14 +557,14 @@ export const Dashboard = () => {
         </div>
 
         {/* Input billing form */}
-        <div className="bg-glass border border-dark-border rounded-3xl p-6 shadow-2xl">
+        <div className="bg-glass border border-dark-border rounded-3xl p-4 sm:p-6 shadow-2xl">
           <h3 className="text-sm font-bold font-heading text-white border-b border-dark-border pb-3 mb-5">
             {todayBilling ? 'Update Today\'s Billing Summary' : 'Log Today\'s Sales Summary'}
           </h3>
 
           <form onSubmit={handleCashierSubmit} className="space-y-4">
             {/* 1. Date & No. of Bills */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Date</label>
                 <input 
@@ -590,7 +590,7 @@ export const Dashboard = () => {
             </div>
 
             {/* 2. Total Sale Amount & GPay Amount */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Total Sale Amount (₹) *</label>
                 <input 
@@ -620,7 +620,7 @@ export const Dashboard = () => {
             </div>
 
             {/* 3. Opening Balance & After 12 AM Cash Sale */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Opening Balance (₹) *</label>
                 <input 
@@ -650,7 +650,7 @@ export const Dashboard = () => {
             </div>
 
             {/* 4. Auto-Generated Read-Only Amounts */}
-            <div className="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-slate-900/60 border border-white/10 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-2xl bg-slate-900/60 border border-white/10 text-xs">
               <div>
                 <span className="block text-[9px] uppercase font-bold text-emerald-300">Cash Amount (Calculated)</span>
                 <span className={`font-bold ${staffCashNegative ? 'text-rose-400' : 'text-emerald-400'}`}>
@@ -669,7 +669,7 @@ export const Dashboard = () => {
                 <span className="block text-[9px] uppercase font-bold text-rose-300">Expenses (RO)</span>
                 <span className="font-bold text-rose-400">₹{staffLiveExpenses.toLocaleString()}</span>
               </div>
-              <div className="col-span-2 pt-2 border-t border-dark-border flex items-center justify-between">
+              <div className="sm:col-span-2 pt-2 border-t border-dark-border flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[10px] uppercase font-bold text-gray-300">Expected Closing Cash</span>
                 <span className="font-bold text-brand-primary text-sm">₹{staffClosingCash.toLocaleString()}</span>
               </div>
@@ -707,7 +707,7 @@ export const Dashboard = () => {
   // 4. DEFAULT (RESTRICTED GUEST) VIEW LAYOUT
   if (role === 'DEFAULT') {
     return (
-      <div className="space-y-6 max-w-xl mx-auto animate-fade-in mt-12 text-center p-8 bg-glass rounded-3xl border border-white/10 shadow-2xl">
+      <div className="space-y-6 max-w-xl mx-auto animate-fade-in mt-6 sm:mt-12 text-center p-5 sm:p-8 bg-glass rounded-3xl border border-white/10 shadow-2xl">
         <img 
           src={logoPath} 
           alt={`${appName} Logo`} 

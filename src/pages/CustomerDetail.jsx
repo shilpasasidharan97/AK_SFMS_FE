@@ -330,16 +330,16 @@ export const CustomerDetail = () => {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Top Action Bar */}
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <button
           onClick={() => navigate('/customers')}
-          className="flex items-center gap-2 text-xs font-semibold text-gray-400 hover:text-white transition-colors"
+          className="flex items-center gap-2 text-xs font-semibold text-gray-400 hover:text-white transition-colors w-fit"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Customers</span>
         </button>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={openSaleModal}
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-dark-border text-xs font-bold text-white transition-colors"
@@ -450,8 +450,8 @@ export const CustomerDetail = () => {
         </div>
 
         {/* Right Tabbed History */}
-        <div className="lg:col-span-8 bg-glass border border-dark-border rounded-2xl p-5 flex flex-col">
-          <div className="flex border-b border-dark-border gap-5 mb-4">
+        <div className="lg:col-span-8 bg-glass border border-dark-border rounded-2xl p-4 sm:p-5 flex flex-col min-w-0">
+          <div className="flex border-b border-dark-border gap-4 sm:gap-5 mb-4 overflow-x-auto whitespace-nowrap">
             {[
               { id: 'sales', label: `Purchase History (${salesList.length})`, icon: ShoppingBag },
               { id: 'payments', label: `Payment History (${paymentsList.length})`, icon: CreditCard },
@@ -462,7 +462,7 @@ export const CustomerDetail = () => {
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`pb-3 text-xs font-bold font-heading transition-colors border-b-2 flex items-center gap-1.5 ${
+                  className={`shrink-0 pb-3 text-xs font-bold font-heading transition-colors border-b-2 flex items-center gap-1.5 ${
                     activeTab === tab.id
                       ? 'border-brand-primary text-brand-primary'
                       : 'border-transparent text-gray-400 hover:text-gray-200'
@@ -554,7 +554,7 @@ export const CustomerDetail = () => {
                 <span className="text-xs font-bold uppercase tracking-wider text-gray-400">
                   Purchase Summary
                 </span>
-                <div className="flex items-center gap-5 text-xs">
+                <div className="flex flex-wrap items-center gap-3 sm:gap-5 text-xs">
                   <span>
                     Total: <strong className="text-white">{formatCurrency(totalPurchased)}</strong>
                   </span>
@@ -799,7 +799,7 @@ export const CustomerDetail = () => {
         title={`Record Purchase — ${customer.name}`}
       >
         <form onSubmit={handleSaleSubmit} className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
                 Date *
@@ -850,7 +850,7 @@ export const CustomerDetail = () => {
             <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
               Payment Option *
             </label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {[
                 { value: 'CREDIT', label: 'Full Credit' },
                 { value: 'PARTIAL', label: 'Partial Paid' },
@@ -911,7 +911,7 @@ export const CustomerDetail = () => {
                 <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
                   Payment Mode *
                 </label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {PAYMENT_MODES.map(mode => (
                     <button
                       key={mode.value}
@@ -991,7 +991,7 @@ export const CustomerDetail = () => {
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
                 Payment Date *
@@ -1039,7 +1039,7 @@ export const CustomerDetail = () => {
             <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
               Payment Mode *
             </label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {PAYMENT_MODES.map(mode => (
                 <button
                   key={mode.value}

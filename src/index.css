@@ -23,7 +23,12 @@
     overflow-x: hidden;
   }
 
-  /* Make date and month inputs clickable across the entire box */
+  /* Make date and month inputs clickable across the entire box and prevent grid overflow */
+  input[type="date"],
+  input[type="month"] {
+    min-width: 0;
+  }
+
   input[type="date"]:not(:disabled),
   input[type="month"]:not(:disabled) {
     cursor: pointer;

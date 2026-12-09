@@ -414,7 +414,7 @@ export const Purchases = () => {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold font-heading text-white">Store Purchases</h1>
           <p className="text-xs text-gray-400 mt-1">
@@ -423,7 +423,7 @@ export const Purchases = () => {
         </div>
         <button
           onClick={handleOpenForm}
-          className="flex items-center gap-2 bg-brand-primary hover:bg-green-600 text-white px-4 py-2.5 rounded-xl text-xs font-semibold font-heading shadow-lg shadow-green-500/20 transition-all duration-200"
+          className="w-full sm:w-auto justify-center shrink-0 flex items-center gap-2 bg-brand-primary hover:bg-green-600 text-white px-4 py-2.5 rounded-xl text-xs font-semibold font-heading shadow-lg shadow-green-500/20 transition-all duration-200"
         >
           <Plus className="w-4 h-4" />
           <span>Add New Purchase</span>
@@ -488,7 +488,7 @@ export const Purchases = () => {
 
       {/* Tabs */}
       {isOwner && (
-        <div className="flex border-b border-dark-border gap-4">
+        <div className="flex border-b border-dark-border gap-4 overflow-x-auto whitespace-nowrap">
           <button
             onClick={() => setActiveTab('transactions')}
             className={`pb-2.5 text-xs font-bold font-heading transition-colors border-b-2 px-1 ${
@@ -540,7 +540,7 @@ export const Purchases = () => {
             <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
               Purchase Type
             </label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => handleSwitchType('Supplier')}
@@ -566,7 +566,7 @@ export const Purchases = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Date *</label>
               <input
@@ -672,7 +672,7 @@ export const Purchases = () => {
                 <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
                   Payment Option *
                 </label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {[
                     { value: 'FULL', label: 'Full Paid' },
                     { value: 'PARTIAL', label: 'Partial Paid' },
@@ -736,7 +736,7 @@ export const Purchases = () => {
                     <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
                       Payment Mode *
                     </label>
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       {PAID_MODES.map(mode => (
                         <button
                           key={mode.value}
@@ -758,7 +758,7 @@ export const Purchases = () => {
                     <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
                       Add Paid Amount to Daily Expense? *
                     </label>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {[
                         { value: 'YES', label: 'Yes — Add to Expense' },
                         { value: 'NO', label: 'No — Ledger Only' },
@@ -813,7 +813,7 @@ export const Purchases = () => {
                   <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
                     Add Paid Amount to Daily Expense? *
                   </label>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {[
                       { value: 'YES', label: 'Yes — Add to Expense' },
                       { value: 'NO', label: 'No — Ledger Only' },
