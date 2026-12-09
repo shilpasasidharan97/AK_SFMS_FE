@@ -55,6 +55,7 @@ export const Purchases = () => {
   const [paymentOption, setPaymentOption] = useState(''); // FULL | PARTIAL | CREDIT (for Supplier)
   const [partialPaidAmount, setPartialPaidAmount] = useState('');
   const [paymentMode, setPaymentMode] = useState(''); // CASH | GPAY | BANK_TRANSFER | CREDIT
+  const [addToExpense, setAddToExpense] = useState(''); // 'YES' | 'NO' | ''
   const [note, setNote] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -108,13 +109,16 @@ export const Purchases = () => {
       ? Boolean(vendorId) &&
         Boolean(paymentOption) &&
         (paymentOption === 'CREDIT' ||
-          (paymentOption === 'FULL' && Boolean(paymentMode)) ||
+          (paymentOption === 'FULL' && Boolean(paymentMode) && (addToExpense === 'YES' || addToExpense === 'NO')) ||
           (paymentOption === 'PARTIAL' &&
             String(partialPaidAmount).trim() !== '' &&
             parsedPartial > 0 &&
             parsedPartial < parsedAmount &&
-            Boolean(paymentMode)))
-      : isValidMinText(purchasedFrom, 2) && Boolean(paymentMode))
+            Boolean(paymentMode) &&
+            (addToExpense === 'YES' || addToExpense === 'NO')))
+      : isValidMinText(purchasedFrom, 2) &&
+        Boolean(paymentMode) &&
+        (paymentMode === 'CREDIT' || addToExpense === 'YES' || addToExpense === 'NO'))
   );
 
   const handleOpenForm = () => {
@@ -127,6 +131,7 @@ export const Purchases = () => {
     setPaymentOption('');
     setPartialPaidAmount('');
     setPaymentMode('');
+    setAddToExpense('');
     setNote('');
     setIsOpen(true);
   };
@@ -136,6 +141,7 @@ export const Purchases = () => {
     setPaymentOption('');
     setPartialPaidAmount('');
     setPaymentMode('');
+    setAddToExpense('');
   };
 
   const handleFormSubmit = async (e) => {
@@ -162,6 +168,7 @@ export const Purchases = () => {
         amount: parsedAmount.toFixed(2),
         payment_mode: paymentOption === 'CREDIT' ? 'CREDIT' : paymentMode,
         initial_paid_amount: initialPaid.toFixed(2),
+        add_to_expense: paymentOption === 'CREDIT' ? false : addToExpense === 'YES',
         note: note.trim(),
       };
     } else {
@@ -174,6 +181,7 @@ export const Purchases = () => {
         description: description.trim(),
         amount: parsedAmount.toFixed(2),
         payment_mode: paymentMode,
+        add_to_expense: paymentMode === 'CREDIT' ? false : addToExpense === 'YES',
         note: note.trim(),
       };
     }
@@ -579,7 +587,10 @@ export const Purchases = () => {
                       onClick={() => {
                         setPaymentOption(opt.value);
                         if (opt.value !== 'PARTIAL') setPartialPaidAmount('');
-                        if (opt.value === 'CREDIT') setPaymentMode('');
+                        if (opt.value === 'CREDIT') {
+                          setPaymentMode('');
+                          setAddToExpense('');
+                        }
                       }}
                       className={`py-2 rounded-xl text-xs font-bold border transition-all ${
                         paymentOption === opt.value
@@ -623,51 +634,110 @@ export const Purchases = () => {
               )}
 
               {(paymentOption === 'FULL' || paymentOption === 'PARTIAL') && (
+                <>
+                  <div>
+                    <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
+                      Payment Mode *
+                    </label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {PAID_MODES.map(mode => (
+                        <button
+                          key={mode.value}
+                          type="button"
+                          onClick={() => setPaymentMode(mode.value)}
+                          className={`py-2 rounded-xl text-xs font-bold border transition-all ${
+                            paymentMode === mode.value
+                              ? 'bg-brand-primary/20 text-brand-primary border-brand-primary/35'
+                              : 'bg-white/3 border-dark-border text-gray-400 hover:text-gray-200'
+                          }`}
+                        >
+                          {mode.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
+                      Add Paid Amount to Daily Expense? *
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {[
+                        { value: 'YES', label: 'Yes — Add to Expense' },
+                        { value: 'NO', label: 'No — Ledger Only' },
+                      ].map(opt => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setAddToExpense(opt.value)}
+                          className={`py-2 rounded-xl text-xs font-bold border transition-all ${
+                            addToExpense === opt.value
+                              ? 'bg-brand-primary/20 text-brand-primary border-brand-primary/35'
+                              : 'bg-white/3 border-dark-border text-gray-400 hover:text-gray-200'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <div>
+                <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
+                  Payment Mode *
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {SHOP_MODES.map(mode => (
+                    <button
+                      key={mode.value}
+                      type="button"
+                      onClick={() => {
+                        setPaymentMode(mode.value);
+                        if (mode.value === 'CREDIT') setAddToExpense('');
+                      }}
+                      className={`py-2 rounded-xl text-xs font-bold border transition-all ${
+                        paymentMode === mode.value
+                          ? 'bg-brand-primary/20 text-brand-primary border-brand-primary/35'
+                          : 'bg-white/3 border-dark-border text-gray-400 hover:text-gray-200'
+                      }`}
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {paymentMode && paymentMode !== 'CREDIT' && (
                 <div>
                   <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
-                    Payment Mode *
+                    Add Paid Amount to Daily Expense? *
                   </label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {PAID_MODES.map(mode => (
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { value: 'YES', label: 'Yes — Add to Expense' },
+                      { value: 'NO', label: 'No — Ledger Only' },
+                    ].map(opt => (
                       <button
-                        key={mode.value}
+                        key={opt.value}
                         type="button"
-                        onClick={() => setPaymentMode(mode.value)}
+                        onClick={() => setAddToExpense(opt.value)}
                         className={`py-2 rounded-xl text-xs font-bold border transition-all ${
-                          paymentMode === mode.value
+                          addToExpense === opt.value
                             ? 'bg-brand-primary/20 text-brand-primary border-brand-primary/35'
                             : 'bg-white/3 border-dark-border text-gray-400 hover:text-gray-200'
                         }`}
                       >
-                        {mode.label}
+                        {opt.label}
                       </button>
                     ))}
                   </div>
                 </div>
               )}
             </>
-          ) : (
-            <div>
-              <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
-                Payment Mode *
-              </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {SHOP_MODES.map(mode => (
-                  <button
-                    key={mode.value}
-                    type="button"
-                    onClick={() => setPaymentMode(mode.value)}
-                    className={`py-2 rounded-xl text-xs font-bold border transition-all ${
-                      paymentMode === mode.value
-                        ? 'bg-brand-primary/20 text-brand-primary border-brand-primary/35'
-                        : 'bg-white/3 border-dark-border text-gray-400 hover:text-gray-200'
-                    }`}
-                  >
-                    {mode.label}
-                  </button>
-                ))}
-              </div>
-            </div>
           )}
 
           <div>

@@ -5,6 +5,7 @@ import {
   ReceiptIndianRupee, 
   ShoppingBag, 
   Truck,
+  UserRound,
   TrendingUp, 
   Wallet, 
   Users, 
@@ -31,6 +32,7 @@ export const Sidebar = () => {
   const navigationItems = [
     { name: 'Dashboard', path: '/', icon: LayoutDashboard, roles: ['OWNER', 'MANAGER', 'STAFF', 'DEFAULT'] },
     { name: 'Daily Billing', path: '/billing', icon: ReceiptIndianRupee, roles: ['OWNER', 'MANAGER', 'STAFF'] },
+    { name: 'Customers', path: '/customers', icon: UserRound, roles: ['OWNER', 'MANAGER'] },
     { name: 'Purchases', path: '/purchases', icon: ShoppingBag, roles: ['OWNER', 'MANAGER'] },
     { name: 'Vendors', path: '/vendors', icon: Truck, roles: ['OWNER', 'MANAGER'] },
     { name: 'Expenses', path: '/expenses', icon: Wallet, roles: ['OWNER', 'MANAGER'] },

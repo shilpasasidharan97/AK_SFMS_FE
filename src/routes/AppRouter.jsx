@@ -7,6 +7,8 @@ import { Layout } from '../components/Layout';
 import Login from '../pages/Login';
 import Dashboard from '../pages/Dashboard';
 import DailyBilling from '../pages/DailyBilling';
+import Customers from '../pages/Customers';
+import CustomerDetail from '../pages/CustomerDetail';
 import Purchases from '../pages/Purchases';
 import Vendors from '../pages/Vendors';
 import VendorDetail from '../pages/VendorDetail';
@@ -47,6 +49,26 @@ export const AppRouter = () => {
         />
 
         {/* Manager & Owner routes */}
+        <Route 
+          path="/customers" 
+          element={
+            <Layout>
+              <RoleGuard allowedRoles={['OWNER', 'MANAGER']}>
+                <Customers />
+              </RoleGuard>
+            </Layout>
+          } 
+        />
+        <Route 
+          path="/customers/:id" 
+          element={
+            <Layout>
+              <RoleGuard allowedRoles={['OWNER', 'MANAGER']}>
+                <CustomerDetail />
+              </RoleGuard>
+            </Layout>
+          } 
+        />
         <Route 
           path="/purchases" 
           element={
