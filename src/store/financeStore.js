@@ -11,6 +11,8 @@ export const useFinanceStore = create((set, get) => {
     adjustments: [],
     categories: [],
     dashboardSummary: null,
+    auditLogs: [],
+    reportData: null,
     toast: null,
 
     // Trigger toast notification helper
@@ -111,6 +113,62 @@ export const useFinanceStore = create((set, get) => {
       } catch (err) {
         console.error('Failed to fetch dashboard summary:', err);
         return null;
+      }
+    },
+
+    fetchAuditLogs: async (limit = 200) => {
+      try {
+        const response = await client.get(`audit-logs/?limit=${encodeURIComponent(limit)}`);
+        set({ auditLogs: response.data });
+        return response.data;
+      } catch (err) {
+        console.error('Failed to fetch audit logs:', err);
+        return [];
+      }
+    },
+
+    fetchReportSummary: async ({ mode = 'daily', date = '', month = '' } = {}) => {
+      try {
+        const params = new URLSearchParams({ mode });
+        if (date) params.append('date', date);
+        if (month) params.append('month', month);
+        const response = await client.get(`reports/summary/?${params.toString()}`);
+        set({ reportData: response.data });
+        return response.data;
+      } catch (err) {
+        console.error('Failed to fetch report summary:', err);
+        return null;
+      }
+    },
+
+    exportReportCsv: async ({ mode = 'monthly', date = '', month = '' } = {}) => {
+      try {
+        const params = new URLSearchParams({ mode });
+        if (date) params.append('date', date);
+        if (month) params.append('month', month);
+        const response = await client.get(`reports/export/?${params.toString()}`, {
+          responseType: 'blob',
+        });
+        const disposition = response.headers?.['content-disposition'] || '';
+        const match = disposition.match(/filename="?([^"]+)"?/i);
+        const periodLabel = mode === 'monthly' ? month : (date || 'report');
+        const filename = match ? match[1] : `financial-report-${mode}-${periodLabel}.csv`;
+
+        const blobUrl = URL.createObjectURL(new Blob([response.data], { type: 'text/csv;charset=utf-8' }));
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(blobUrl);
+
+        get().setToast({ type: 'success', message: `Exported ${filename}` });
+        return true;
+      } catch (err) {
+        console.error('Failed to export report CSV:', err);
+        get().setToast({ type: 'error', message: 'Failed to export CSV report' });
+        return false;
       }
     },
 
@@ -272,30 +330,62 @@ export const useFinanceStore = create((set, get) => {
       const categoryObj = get().categories.find(c => c.name === expenseData.category);
       if (!categoryObj) {
         get().setToast({ type: 'error', message: `Unknown expense category: ${expenseData.category}` });
-        return;
+        return null;
       }
 
-      const payload = {
-        ...expenseData,
-        category: categoryObj.id
-      };
+      const hasFileReceipt = typeof File !== 'undefined' && expenseData.receipt instanceof File;
+      let requestBody;
+      let requestConfig;
+
+      if (hasFileReceipt) {
+        const formData = new FormData();
+        formData.append('date', expenseData.date);
+        formData.append('category', categoryObj.id);
+        formData.append('amount', String(expenseData.amount));
+        formData.append('paid_to', expenseData.paid_to || '');
+        if (expenseData.description) formData.append('description', expenseData.description);
+        if (expenseData.note) formData.append('note', expenseData.note);
+        formData.append('receipt', expenseData.receipt);
+        requestBody = formData;
+        requestConfig = { headers: { 'Content-Type': undefined } };
+      } else {
+        requestBody = {
+          date: expenseData.date,
+          category: categoryObj.id,
+          amount: expenseData.amount,
+          paid_to: expenseData.paid_to,
+          description: expenseData.description || '',
+          note: expenseData.note || '',
+        };
+      }
 
       try {
-        const response = await client.post('expenses/', payload);
-        get().logAudit(user, `Added expense category ${expenseData.category} (₹${expenseData.amount})`, 'Expense', response.data.id);
+        const response = await client.post('expenses/', requestBody, requestConfig);
 
         // Reload data
-        await get().fetchExpenses();
-        await get().fetchLedger();
+        await Promise.all([
+          get().fetchExpenses(),
+          user?.role === 'OWNER' ? get().fetchLedger() : Promise.resolve(),
+        ]);
         get().setToast({ type: 'success', message: 'Expense added successfully' });
         return response.data;
       } catch (err) {
         console.error('Failed to add expense:', err);
         let errorMsg = 'Failed to add expense';
         if (err.response && err.response.data) {
-          errorMsg = err.response.data.detail || JSON.stringify(err.response.data);
+          const d = err.response.data;
+          if (typeof d === 'string') errorMsg = d;
+          else if (d.detail) errorMsg = d.detail;
+          else {
+            const firstKey = Object.keys(d)[0];
+            if (firstKey) {
+              const val = d[firstKey];
+              errorMsg = Array.isArray(val) ? val[0] : String(val);
+            }
+          }
         }
         get().setToast({ type: 'error', message: errorMsg });
+        return null;
       }
     },
 
@@ -394,19 +484,8 @@ export const useFinanceStore = create((set, get) => {
       await get().fetchLedger();
     },
 
-    // Audit logs proxy
-    logAudit: (user, action, modelName, objectId) => {
-      const auditLogs = JSON.parse(localStorage.getItem('sfms_audit_logs') || '[]');
-      const newLog = {
-        id: `audit-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-        user_name: user ? user.name : 'Unknown',
-        user_role: user ? user.role : 'STAFF',
-        action,
-        model_name: modelName,
-        object_id: String(objectId),
-        timestamp: new Date().toISOString()
-      };
-      localStorage.setItem('sfms_audit_logs', JSON.stringify([newLog, ...auditLogs].slice(0, 200)));
-    }
+    // Audit logs are now persisted server-side in PostgreSQL (GET /api/v1/audit-logs/).
+    // Kept as a no-op helper for backwards compatibility with existing store callers.
+    logAudit: () => {}
   };
 });

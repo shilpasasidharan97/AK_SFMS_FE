@@ -7,6 +7,7 @@ import { DataTable } from '../components/DataTable';
 import { EntryFormModal } from '../components/EntryFormModal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { getMinTextError, isValidMinText, getAmountError } from '../utils/validators';
+import { getTodayLocalStr } from '../utils/dateUtils';
 import { Plus, Trash2, ExternalLink, ShoppingBag, CheckCircle2, Wallet, AlertCircle } from 'lucide-react';
 
 const PAID_MODES = [
@@ -38,7 +39,7 @@ export const Purchases = () => {
   const { purchases, addPurchase, deletePurchase } = useFinanceStore();
   const { vendors } = usePartiesStore();
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getTodayLocalStr();
 
   const [isOpen, setIsOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);

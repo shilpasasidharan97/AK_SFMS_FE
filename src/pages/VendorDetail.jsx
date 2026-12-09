@@ -5,6 +5,7 @@ import { usePartiesStore } from '../store/partiesStore';
 import { useFinanceStore } from '../store/financeStore';
 import { EntryFormModal } from '../components/EntryFormModal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { getTodayLocalStr } from '../utils/dateUtils';
 import {
   sanitizePhoneInput,
   getPhoneError,
@@ -58,7 +59,7 @@ export const VendorDetail = () => {
   const { purchases, addPurchase, deletePurchase } = useFinanceStore();
 
   const isOwner = currentUser?.role === 'OWNER';
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getTodayLocalStr();
 
   const vendor = useMemo(() => vendors.find(v => String(v.id) === String(id)), [vendors, id]);
 

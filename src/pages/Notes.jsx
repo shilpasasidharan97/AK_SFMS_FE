@@ -1,7 +1,8 @@
-import React, { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { useAuthStore } from '../store/authStore';
 import { useNotesStore } from '../store/notesStore';
 import { EntryFormModal } from '../components/EntryFormModal';
+import { getTodayLocalStr } from '../utils/dateUtils';
 import { 
   Pin, 
   Trash2, 
@@ -9,10 +10,8 @@ import {
   Square, 
   Calendar, 
   Plus, 
-  User, 
   Bell, 
   StickyNote,
-  AlertTriangle 
 } from 'lucide-react';
 
 export const Notes = () => {
@@ -24,10 +23,7 @@ export const Notes = () => {
   // Form states
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
-  const [noteDate, setNoteDate] = useState(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  });
+  const [noteDate, setNoteDate] = useState(() => getTodayLocalStr());
   const [assignedTo, setAssignedTo] = useState('');
   const [isReminder, setIsReminder] = useState(false);
   const [dueDate, setDueDate] = useState('');
@@ -198,7 +194,7 @@ export const Notes = () => {
             <h4 className="text-[10px] font-bold text-brand-warning uppercase">Active Checklist</h4>
             {activeReminders.length > 0 ? (
               activeReminders.map(rem => {
-                const isOverdue = rem.due_date < new Date().toISOString().split('T')[0];
+                const isOverdue = rem.due_date < getTodayLocalStr();
                 return (
                   <div key={rem.id} className={`p-3 bg-white/2 border rounded-xl flex items-start gap-3 justify-between ${
                     isOverdue ? 'border-brand-danger/20 bg-rose-950/5' : 'border-white/5'
