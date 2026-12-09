@@ -33,7 +33,7 @@ export const Login = () => {
 
   return (
     <div className="min-h-screen bg-dark-bg grid-bg flex flex-col justify-center items-center p-4 animate-fade-in">
-      <div className="w-full max-w-md bg-glass border border-white/10 rounded-3xl shadow-2xl p-8 relative overflow-hidden">
+      <div className="w-full max-w-md bg-glass border border-white/10 rounded-3xl shadow-2xl p-5 sm:p-8 relative overflow-hidden">
         {/* Top accent glow */}
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-52 h-1 bg-gradient-to-r from-brand-primary to-emerald-400 rounded-full shadow-[0_0_20px_rgba(34,197,94,0.8)]"></div>
 
@@ -49,7 +49,7 @@ export const Login = () => {
           <span className="inline-block text-[10px] font-bold uppercase tracking-[0.2em] text-brand-primary bg-brand-primary/10 border border-brand-primary/20 px-2.5 py-0.5 rounded-full mb-2">
             {appName}
           </span>
-          <h1 className="text-2xl font-bold font-heading text-white tracking-tight leading-snug">
+          <h1 className="text-xl sm:text-2xl font-bold font-heading text-white tracking-tight leading-snug">
             {appSuiteTitle}
           </h1>
           <p className="text-xs text-gray-400 mt-1.5">
@@ -143,7 +143,7 @@ export const Login = () => {
         </form>
 
         {/* Subtle footer */}
-        <div className="mt-6 pt-4 border-t border-white/5 flex items-center justify-center gap-1.5 text-[10px] text-gray-500">
+        <div className="mt-6 pt-4 border-t border-white/5 flex flex-wrap items-center justify-center gap-1.5 text-[10px] text-gray-500 text-center">
           <ShieldCheck className="w-3.5 h-3.5 text-brand-primary/80" />
           <span>Protected session · Encrypted password verification</span>
         </div>

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { ChevronDown, ChevronUp, Search, Download, ChevronLeft, ChevronRight } from 'lucide-react';
 
 export const DataTable = ({ 
@@ -13,7 +13,7 @@ export const DataTable = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [sortConfig, setSortConfig] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(10);
+  const itemsPerPage = 10;
 
   // Date range filters
   const [startDate, setStartDate] = useState('');
@@ -96,15 +96,11 @@ export const DataTable = ({
 
   // Pagination calculations
   const totalPages = Math.ceil(filteredAndSortedData.length / itemsPerPage);
+  const safeCurrentPage = Math.min(currentPage, Math.max(1, totalPages));
   const paginatedData = useMemo(() => {
-    const start = (currentPage - 1) * itemsPerPage;
+    const start = (safeCurrentPage - 1) * itemsPerPage;
     return filteredAndSortedData.slice(start, start + itemsPerPage);
-  }, [filteredAndSortedData, currentPage, itemsPerPage]);
-
-  // Reset page if filters change
-  React.useEffect(() => {
-    setCurrentPage(1);
-  }, [searchTerm, startDate, endDate]);
+  }, [filteredAndSortedData, safeCurrentPage, itemsPerPage]);
 
   // Export to CSV
   const handleExportCSV = () => {
@@ -146,15 +142,15 @@ export const DataTable = ({
   return (
     <div className="space-y-4 animate-fade-in">
       {/* Search and Filters */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4">
+        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
           {/* Search bar */}
-          <div className="relative w-64">
+          <div className="relative w-full sm:w-64">
             <input 
               type="text" 
               placeholder={searchPlaceholder}
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
               className="w-full text-xs bg-glass-input rounded-xl pl-9 pr-4 py-2.5"
             />
             <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
@@ -162,23 +158,23 @@ export const DataTable = ({
 
           {/* Date range picker if enabled */}
           {enableDateFilter && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               <input 
                 type="date" 
                 value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="text-xs bg-glass-input rounded-xl px-3 py-2 text-gray-300"
+                onChange={(e) => { setStartDate(e.target.value); setCurrentPage(1); }}
+                className="flex-1 min-w-[125px] sm:flex-none text-xs bg-glass-input rounded-xl px-3 py-2 text-gray-300"
               />
               <span className="text-gray-500 text-xs">to</span>
               <input 
                 type="date" 
                 value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="text-xs bg-glass-input rounded-xl px-3 py-2 text-gray-300"
+                onChange={(e) => { setEndDate(e.target.value); setCurrentPage(1); }}
+                className="flex-1 min-w-[125px] sm:flex-none text-xs bg-glass-input rounded-xl px-3 py-2 text-gray-300"
               />
               {(startDate || endDate) && (
                 <button 
-                  onClick={() => { setStartDate(''); setEndDate(''); }}
+                  onClick={() => { setStartDate(''); setEndDate(''); setCurrentPage(1); }}
                   className="text-[10px] text-brand-danger hover:underline font-semibold ml-1"
                 >
                   Reset
@@ -192,7 +188,7 @@ export const DataTable = ({
         <button 
           onClick={handleExportCSV}
           disabled={filteredAndSortedData.length === 0}
-          className="flex items-center justify-center gap-2 px-4 py-2.5 bg-white/5 border border-dark-border hover:bg-white/10 hover:text-white rounded-xl text-xs font-semibold text-gray-300 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200"
+          className="w-full md:w-auto shrink-0 flex items-center justify-center gap-2 px-4 py-2.5 bg-white/5 border border-dark-border hover:bg-white/10 hover:text-white rounded-xl text-xs font-semibold text-gray-300 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200"
         >
           <Download className="w-4 h-4" />
           <span>Export CSV</span>
@@ -209,7 +205,7 @@ export const DataTable = ({
                   <th 
                     key={col.header}
                     onClick={() => col.sortable !== false && col.accessor && requestSort(col.accessor)}
-                    className={`px-5 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider ${
+                    className={`px-3 sm:px-5 py-3 sm:py-4 text-xs font-bold text-gray-400 uppercase tracking-wider whitespace-nowrap ${
                       col.sortable !== false && col.accessor ? 'cursor-pointer select-none hover:text-white transition-colors' : ''
                     } ${col.className || ''}`}
                   >
@@ -232,7 +228,7 @@ export const DataTable = ({
                     {columns.map((col, colIdx) => (
                       <td 
                         key={colIdx} 
-                        className={`px-5 py-3.5 text-xs text-gray-300 font-sans ${col.className || ''}`}
+                        className={`px-3 sm:px-5 py-3 sm:py-3.5 text-xs text-gray-300 font-sans ${col.className || ''}`}
                       >
                         {col.render ? col.render(row) : (col.accessor ? row[col.accessor] : '')}
                       </td>
@@ -252,29 +248,29 @@ export const DataTable = ({
 
         {/* Pagination controls */}
         {totalPages > 1 && (
-          <div className="px-5 py-3 border-t border-dark-border flex items-center justify-between bg-white/1 text-xs">
+          <div className="px-4 sm:px-5 py-3 border-t border-dark-border flex flex-col sm:flex-row items-center justify-between gap-2 bg-white/1 text-xs">
             <span className="text-gray-400">
-              Showing <span className="font-semibold text-white">{(currentPage - 1) * itemsPerPage + 1}</span> to{' '}
+              Showing <span className="font-semibold text-white">{(safeCurrentPage - 1) * itemsPerPage + 1}</span> to{' '}
               <span className="font-semibold text-white">
-                {Math.min(currentPage * itemsPerPage, filteredAndSortedData.length)}
+                {Math.min(safeCurrentPage * itemsPerPage, filteredAndSortedData.length)}
               </span>{' '}
               of <span className="font-semibold text-white">{filteredAndSortedData.length}</span> records
             </span>
 
             <div className="flex items-center gap-2">
               <button 
-                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                disabled={currentPage === 1}
+                onClick={() => setCurrentPage(Math.max(1, safeCurrentPage - 1))}
+                disabled={safeCurrentPage === 1}
                 className="p-1.5 rounded-lg border border-dark-border text-gray-400 hover:text-white disabled:opacity-40 disabled:hover:text-gray-400 transition-colors"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <span className="text-gray-300 font-semibold px-2">
-                Page {currentPage} of {totalPages}
+                Page {safeCurrentPage} of {totalPages}
               </span>
               <button 
-                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-                disabled={currentPage === totalPages}
+                onClick={() => setCurrentPage(Math.min(totalPages, safeCurrentPage + 1))}
+                disabled={safeCurrentPage === totalPages}
                 className="p-1.5 rounded-lg border border-dark-border text-gray-400 hover:text-white disabled:opacity-40 disabled:hover:text-gray-400 transition-colors"
               >
                 <ChevronRight className="w-4 h-4" />

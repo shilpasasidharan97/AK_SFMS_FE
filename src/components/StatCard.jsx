@@ -30,20 +30,20 @@ export const StatCard = ({ title, value, icon: Icon, description, trend, color =
   return (
     <div
       onClick={onClick}
-      className={`bg-glass rounded-2xl p-5 flex flex-col justify-between border border-dark-border transition-all duration-300 bg-glass-hover ${cfg.border} shadow-lg ${cfg.glow} animate-fade-in ${onClick ? 'cursor-pointer' : ''}`}
+      className={`bg-glass rounded-2xl p-4 sm:p-5 flex flex-col justify-between border border-dark-border transition-all duration-300 bg-glass-hover ${cfg.border} shadow-lg ${cfg.glow} animate-fade-in ${onClick ? 'cursor-pointer' : ''}`}
     >
-      <div className="flex items-start justify-between">
-        <div>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
           <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">{title}</span>
-          <h3 className="text-2xl font-bold font-heading text-white mt-1.5 tracking-tight">{value}</h3>
+          <h3 className="text-xl sm:text-2xl font-bold font-heading text-white mt-1.5 tracking-tight break-words">{value}</h3>
         </div>
-        <div className={`p-2.5 rounded-xl ${cfg.iconBg}`}>
+        <div className={`p-2.5 rounded-xl shrink-0 ${cfg.iconBg}`}>
           <Icon className="w-5 h-5" />
         </div>
       </div>
 
       {(trend || description) && (
-        <div className="flex items-center gap-2 mt-4 text-xs">
+        <div className="flex flex-wrap items-center gap-2 mt-4 text-xs">
           {trend && (
             <span className={`flex items-center font-semibold px-2 py-0.5 rounded-full ${
               trend.isPositive 

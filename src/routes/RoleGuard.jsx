@@ -1,4 +1,3 @@
-import React from 'react';
 import { useAuthStore } from '../store/authStore';
 import { ShieldAlert } from 'lucide-react';
 
@@ -11,7 +10,7 @@ export const RoleGuard = ({ children, allowedRoles }) => {
 
   if (!hasAccess) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[50vh] text-center p-8 bg-glass rounded-2xl border border-rose-500/20 max-w-md mx-auto mt-16 animate-fade-in">
+      <div className="flex flex-col items-center justify-center min-h-[50vh] text-center p-5 sm:p-8 bg-glass rounded-2xl border border-rose-500/20 max-w-md mx-auto mt-6 sm:mt-16 animate-fade-in">
         <ShieldAlert className="w-16 h-16 text-brand-danger mb-4" />
         <h2 className="text-2xl font-bold font-heading text-rose-400 mb-2">Access Denied</h2>
         <p className="text-gray-400 mb-6">

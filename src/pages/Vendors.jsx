@@ -220,7 +220,7 @@ export const Vendors = () => {
         </div>
         <button
           onClick={openAddVendorModal}
-          className="flex items-center justify-center gap-2 bg-brand-primary hover:bg-green-600 text-white px-4 py-2.5 rounded-xl text-xs font-semibold font-heading shadow-lg shadow-green-500/20 transition-all duration-200"
+          className="w-full sm:w-auto shrink-0 flex items-center justify-center gap-2 bg-brand-primary hover:bg-green-600 text-white px-4 py-2.5 rounded-xl text-xs font-semibold font-heading shadow-lg shadow-green-500/20 transition-all duration-200"
         >
           <Plus className="w-4 h-4" />
           <span>Add New Vendor</span>
@@ -284,7 +284,7 @@ export const Vendors = () => {
             className="w-full text-xs bg-glass-input rounded-xl pl-9 pr-3 py-2 text-white"
           />
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {[
             { id: 'ALL', label: `All (${vendors.length})` },
             { id: 'DUE', label: `Payable Due (${metrics.dueVendorsCount})` },
@@ -404,7 +404,7 @@ export const Vendors = () => {
                 </div>
 
                 {/* Card Footer Actions */}
-                <div className="mt-4 pt-3 border-t border-dark-border flex items-center justify-between gap-2">
+                <div className="mt-4 pt-3 border-t border-dark-border flex flex-wrap items-center justify-between gap-2">
                   {hasDue ? (
                     <button
                       type="button"
@@ -575,7 +575,7 @@ export const Vendors = () => {
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
                   Payment Date *
@@ -625,7 +625,7 @@ export const Vendors = () => {
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
                 Payment Mode *
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {PAYMENT_MODES.map(mode => (
                   <button
                     key={mode.value}
@@ -647,7 +647,7 @@ export const Vendors = () => {
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
                 Add to Daily Expense? *
               </label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {[
                   { value: 'YES', label: 'Yes — Add to Expense' },
                   { value: 'NO', label: 'No — Ledger Only' },

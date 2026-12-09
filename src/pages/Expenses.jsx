@@ -232,14 +232,14 @@ export const Expenses = () => {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold font-heading text-white">Shop Operational Expenses</h1>
           <p className="text-xs text-gray-400 mt-1">Operational costs including utility bills, rent, snack logs, and employee salaries.</p>
         </div>
         <button 
           onClick={handleOpenForm}
-          className="flex items-center gap-2 bg-brand-primary hover:bg-green-600 text-white px-4 py-2.5 rounded-xl text-xs font-semibold font-heading shadow-lg shadow-green-500/20 transition-all duration-200"
+          className="w-full sm:w-auto justify-center shrink-0 flex items-center gap-2 bg-brand-primary hover:bg-green-600 text-white px-4 py-2.5 rounded-xl text-xs font-semibold font-heading shadow-lg shadow-green-500/20 transition-all duration-200"
         >
           <Plus className="w-4 h-4" />
           <span>Log Expense</span>
@@ -301,13 +301,13 @@ export const Expenses = () => {
       </div>
 
       {/* Expense Filter Controls Grid */}
-      <div className="p-4 bg-glass border border-dark-border rounded-2xl flex flex-wrap gap-4 items-end">
-        <div>
+      <div className="p-4 bg-glass border border-dark-border rounded-2xl flex flex-wrap gap-3 sm:gap-4 items-end">
+        <div className="w-full sm:w-auto">
           <label className="block text-[10px] uppercase font-bold text-gray-400 mb-1.5">Category Filter</label>
           <select 
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
-            className="text-xs bg-glass-input rounded-xl px-3 py-2 text-gray-300 w-44"
+            className="text-xs bg-glass-input rounded-xl px-3 py-2 text-gray-300 w-full sm:w-44"
           >
             <option value="ALL">All Categories</option>
             {categories.map(c => (
@@ -316,25 +316,25 @@ export const Expenses = () => {
           </select>
         </div>
 
-        <div>
+        <div className="flex-1 min-w-[110px] sm:flex-none">
           <label className="block text-[10px] uppercase font-bold text-gray-400 mb-1.5">Min Amount (₹)</label>
           <input 
             type="number"
             value={minAmount}
             onChange={(e) => setMinAmount(e.target.value)}
             placeholder="100"
-            className="text-xs bg-glass-input rounded-xl px-3 py-2 text-white w-28"
+            className="text-xs bg-glass-input rounded-xl px-3 py-2 text-white w-full sm:w-28"
           />
         </div>
 
-        <div>
+        <div className="flex-1 min-w-[110px] sm:flex-none">
           <label className="block text-[10px] uppercase font-bold text-gray-400 mb-1.5">Max Amount (₹)</label>
           <input 
             type="number"
             value={maxAmount}
             onChange={(e) => setMaxAmount(e.target.value)}
             placeholder="5000"
-            className="text-xs bg-glass-input rounded-xl px-3 py-2 text-white w-28"
+            className="text-xs bg-glass-input rounded-xl px-3 py-2 text-white w-full sm:w-28"
           />
         </div>
 
@@ -366,7 +366,7 @@ export const Expenses = () => {
         title="Log Operational Expense"
       >
         <form onSubmit={handleFormSubmit} className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Date</label>
               <input 
@@ -392,7 +392,7 @@ export const Expenses = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Category</label>
               <select 
@@ -424,7 +424,7 @@ export const Expenses = () => {
 
           <div>
             <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Attachment Receipt (Optional)</label>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <input 
                 type="file" 
                 id="receipt"
@@ -439,7 +439,7 @@ export const Expenses = () => {
                 <FileText className="w-4 h-4 text-gray-400" />
                 <span>{receiptFile ? 'Change Receipt' : 'Upload Receipt'}</span>
               </label>
-              {receiptFile && <span className="text-[10px] text-brand-success truncate max-w-xs">{receiptFile.name}</span>}
+              {receiptFile && <span className="text-[10px] text-brand-success truncate max-w-[180px] sm:max-w-xs">{receiptFile.name}</span>}
             </div>
           </div>
 

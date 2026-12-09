@@ -133,7 +133,7 @@ export const StaffList = () => {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold font-heading text-white">Staff Management</h1>
           <p className="text-xs text-gray-400 mt-1">Manage employee profiles, hourly wage rates, shift hours, and attendance directories.</p>
@@ -141,7 +141,7 @@ export const StaffList = () => {
         {isOwner && (
           <button 
             onClick={openAddModal}
-            className="flex items-center gap-2 bg-brand-primary hover:bg-green-600 text-white px-4 py-2.5 rounded-xl text-xs font-semibold font-heading shadow-lg shadow-green-500/20 transition-all duration-200"
+            className="w-full sm:w-auto justify-center shrink-0 flex items-center gap-2 bg-brand-primary hover:bg-green-600 text-white px-4 py-2.5 rounded-xl text-xs font-semibold font-heading shadow-lg shadow-green-500/20 transition-all duration-200"
           >
             <UserPlus className="w-4 h-4" />
             <span>Add Staff Profile</span>
@@ -226,8 +226,8 @@ export const StaffList = () => {
                 {member.name?.[0] || '?'}
               </div>
 
-              <div className="space-y-1 pr-14">
-                <div className="flex items-center gap-2">
+              <div className="space-y-1 pr-14 min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-sm font-bold text-white leading-none">{member.name}</h3>
                   <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase ${
                     member.is_active ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'
@@ -262,7 +262,7 @@ export const StaffList = () => {
                   </span>
                 </div>
 
-                <div className="pt-2 mt-2 border-t border-white/5 flex items-center justify-between text-xs">
+                <div className="pt-2 mt-2 border-t border-white/5 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="text-gray-400 flex items-center gap-1.5">
                     <Wallet className={`w-3.5 h-3.5 ${dueInfo.totalDue > 0 ? 'text-amber-400' : 'text-brand-success'}`} />
                     <span>Total Salary Due</span>
@@ -306,7 +306,7 @@ export const StaffList = () => {
             {nameError && <p className="text-[10px] text-rose-400 mt-1">{nameError}</p>}
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Phone Number (10 digits)</label>
               <input 
@@ -337,7 +337,7 @@ export const StaffList = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Designation</label>
               <select 

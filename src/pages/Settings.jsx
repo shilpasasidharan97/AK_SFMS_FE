@@ -46,7 +46,7 @@ export const Settings = () => {
         </div>
 
         {/* Coming Soon Showcase */}
-        <div className="bg-glass border border-dark-border rounded-3xl p-8 shadow-2xl text-center space-y-6 max-w-2xl mx-auto mt-6">
+        <div className="bg-glass border border-dark-border rounded-3xl p-5 sm:p-8 shadow-2xl text-center space-y-6 max-w-2xl mx-auto mt-6">
           <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-brand-primary/20 to-brand-primary/5 flex items-center justify-center font-bold text-brand-primary text-2xl mx-auto border border-brand-primary/20 shadow-lg animate-pulse">
             <SettingsIcon className="w-8 h-8" />
           </div>
@@ -180,7 +180,7 @@ export const Settings = () => {
           
           {/* User management card */}
           <div className="bg-glass border border-dark-border rounded-3xl p-5 shadow-xl space-y-4">
-            <div className="flex items-center justify-between border-b border-dark-border pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dark-border pb-2">
               <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
                 <UserCog className="w-4 h-4 text-brand-primary" />
                 <span>Authorized User Logins</span>
@@ -199,7 +199,7 @@ export const Settings = () => {
                 const isTargetOwner = u.role === 'OWNER';
                 const canToggle = u.id !== currentUser.id && (!isTargetOwner || currentUser.is_superuser);
                 return (
-                  <div key={u.id} className="p-3.5 bg-white/2 border border-white/5 rounded-2xl flex items-center justify-between">
+                  <div key={u.id} className="p-3.5 bg-white/2 border border-white/5 rounded-2xl flex flex-wrap items-center justify-between gap-3">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-bold text-xs text-white">
@@ -242,7 +242,7 @@ export const Settings = () => {
 
           {/* Expense categories configuration */}
           <div className="bg-glass border border-dark-border rounded-3xl p-5 shadow-xl space-y-4">
-            <div className="flex items-center justify-between border-b border-dark-border pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dark-border pb-2">
               <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
                 <Layers className="w-4 h-4 text-brand-primary" />
                 <span>Expense Category Codes</span>
@@ -258,8 +258,8 @@ export const Settings = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-60 overflow-y-auto">
               {categories.map(c => (
-                <div key={c.id} className="p-3 bg-white/2 border border-white/5 rounded-xl flex items-center justify-between text-xs">
-                  <div>
+                <div key={c.id} className="p-3 bg-white/2 border border-white/5 rounded-xl flex items-center justify-between gap-2 text-xs">
+                  <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span className="font-bold text-white">{c.name}</span>
                       {c.show_in_quick_expense && (
@@ -294,18 +294,18 @@ export const Settings = () => {
         </div>
 
         {/* Right Column: Live Audit Logs */}
-        <div className="bg-glass border border-dark-border rounded-3xl p-5 shadow-xl flex flex-col justify-between h-[65vh]">
-          <div>
-            <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2 border-b border-dark-border pb-2 mb-4">
+        <div className="bg-glass border border-dark-border rounded-3xl p-4 sm:p-5 shadow-xl flex flex-col justify-between lg:h-[65vh]">
+          <div className="flex-1 min-h-0 flex flex-col">
+            <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2 border-b border-dark-border pb-2 mb-4 shrink-0">
               <ScrollText className="w-4 h-4 text-brand-success" />
               <span>Live Audit Trail Logs</span>
             </h3>
 
-            <div className="space-y-3 overflow-y-auto h-[48vh] pr-1 scrollbar-thin">
+            <div className="space-y-3 overflow-y-auto flex-1 min-h-0 max-h-[380px] lg:max-h-none pr-1 scrollbar-thin">
               {auditLogs.length > 0 ? (
                 auditLogs.map(log => (
                   <div key={log.id} className="p-2.5 bg-white/2 border border-white/5 rounded-xl text-[10px] space-y-1">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
                       <span className="font-bold text-white flex items-center gap-1">
                         <span>{log.user_name}</span>
                         <span className="text-[8px] text-brand-primary bg-brand-primary/10 px-1 py-0.2 rounded font-sans uppercase font-bold">{log.user_role}</span>

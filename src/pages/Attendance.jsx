@@ -241,7 +241,7 @@ export const Attendance = () => {
             dateInputRef.current?.focus();
             dateInputRef.current?.showPicker?.();
           }}
-          className="flex items-center gap-2.5 bg-glass border border-dark-border hover:border-brand-primary/40 px-3 py-1.5 rounded-xl text-xs cursor-pointer transition-colors"
+          className="w-full sm:w-auto flex items-center justify-center sm:justify-start gap-2.5 bg-glass border border-dark-border hover:border-brand-primary/40 px-3 py-1.5 rounded-xl text-xs cursor-pointer transition-colors"
         >
           <Calendar className="w-4 h-4 text-brand-primary pointer-events-none" />
           <input
@@ -268,7 +268,7 @@ export const Attendance = () => {
       {isOwner && pendingApprovalGroups.length > 0 && (
         <div className="bg-amber-950/25 border border-amber-500/30 rounded-3xl p-5 space-y-4 shadow-xl">
           <div className="flex items-center justify-between border-b border-amber-500/20 pb-3">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               <ShieldAlert className="w-5 h-5 text-brand-warning" />
               <div>
                 <h2 className="text-sm font-bold font-heading text-white">
@@ -318,7 +318,7 @@ export const Attendance = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => setDate(group.date)}
@@ -371,11 +371,11 @@ export const Attendance = () => {
       )}
 
       {/* Main checklist table */}
-      <div className="bg-glass border border-dark-border rounded-3xl overflow-hidden shadow-2xl p-6 space-y-6">
+      <div className="bg-glass border border-dark-border rounded-3xl overflow-hidden shadow-2xl p-3 sm:p-6 space-y-6">
         <div className="border border-white/5 rounded-2xl overflow-x-auto bg-white/2">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full min-w-[680px] text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-dark-border bg-white/3">
+              <tr className="border-b border-dark-border bg-white/3 whitespace-nowrap">
                 <th className="px-4 py-4 text-gray-400 font-bold uppercase">Staff Member</th>
                 <th className="px-4 py-4 text-gray-400 font-bold uppercase text-center">Shift Preset</th>
                 <th className="px-4 py-4 text-gray-400 font-bold uppercase text-center">Hours Worked</th>
@@ -391,7 +391,7 @@ export const Attendance = () => {
                   <tr key={row.staff_id} className="hover:bg-white/1 transition-colors">
                     <td className="px-4 py-4">
                       <div className="font-semibold text-white">{row.name}</div>
-                      <div className="text-[10px] text-gray-400 mt-0.5 flex items-center gap-2">
+                      <div className="text-[10px] text-gray-400 mt-0.5 flex flex-wrap items-center gap-2">
                         <span>{row.designation}</span>
                         <span>•</span>
                         <span className="text-brand-primary font-semibold">₹{row.hourly_rate.toLocaleString()}/hr</span>
@@ -472,7 +472,7 @@ export const Attendance = () => {
                     </td>
 
                     {/* Estimated Pay */}
-                    <td className="px-4 py-4 text-right font-bold text-white">
+                    <td className="px-4 py-4 text-right font-bold text-white whitespace-nowrap">
                       {row.status ? `₹${estPay.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : <span className="text-gray-500 font-normal">—</span>}
                     </td>
                   </tr>
@@ -515,7 +515,7 @@ export const Attendance = () => {
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             {isOwner && (dayApprovalSummary === 'PENDING' || dayApprovalSummary === 'PENDING_EDIT') && (
               <button
                 type="button"

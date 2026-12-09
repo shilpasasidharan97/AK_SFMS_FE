@@ -397,7 +397,7 @@ export const DailyBilling = () => {
           return (
             <div key={log.id} className="bg-white/3 border border-dark-border rounded-2xl p-4 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${actionStyle}`}>
                     {log.action}
                   </span>
@@ -452,7 +452,7 @@ export const DailyBilling = () => {
         </div>
         <button
           onClick={() => handleOpenForm()}
-          className="flex items-center justify-center gap-2 bg-brand-primary hover:bg-green-600 text-white px-4 py-2.5 rounded-xl text-xs font-semibold font-heading shadow-lg shadow-green-500/20 transition-all duration-200"
+          className="w-full sm:w-auto shrink-0 flex items-center justify-center gap-2 bg-brand-primary hover:bg-green-600 text-white px-4 py-2.5 rounded-xl text-xs font-semibold font-heading shadow-lg shadow-green-500/20 transition-all duration-200"
         >
           <Plus className="w-4 h-4" />
           <span>{billing.some(b => b.date === todayStr) ? "Update Today's Billing" : 'New Daily Entry'}</span>
@@ -514,10 +514,10 @@ export const DailyBilling = () => {
       )}
 
       {/* Tabs: All Records vs Audit History */}
-      <div className="flex border-b border-dark-border gap-5">
+      <div className="flex border-b border-dark-border gap-4 sm:gap-5 overflow-x-auto whitespace-nowrap">
         <button
           onClick={() => setActiveTab('records')}
-          className={`pb-2.5 text-xs font-bold font-heading transition-colors border-b-2 px-1 ${
+          className={`shrink-0 pb-2.5 text-xs font-bold font-heading transition-colors border-b-2 px-1 ${
             activeTab === 'records'
               ? 'border-brand-primary text-brand-primary'
               : 'border-transparent text-gray-400 hover:text-gray-200'
@@ -530,7 +530,7 @@ export const DailyBilling = () => {
             setActiveTab('audit');
             fetchBillingAuditLogs();
           }}
-          className={`pb-2.5 text-xs font-bold font-heading transition-colors border-b-2 px-1 flex items-center gap-1.5 ${
+          className={`shrink-0 pb-2.5 text-xs font-bold font-heading transition-colors border-b-2 px-1 flex items-center gap-1.5 ${
             activeTab === 'audit'
               ? 'border-brand-primary text-brand-primary'
               : 'border-transparent text-gray-400 hover:text-gray-200'
@@ -553,7 +553,7 @@ export const DailyBilling = () => {
           dateFilterAccessor="date"
         />
       ) : (
-        <div className="bg-glass border border-dark-border rounded-2xl p-5">
+        <div className="bg-glass border border-dark-border rounded-2xl p-3 sm:p-5">
           {renderAuditList(billingAuditLogs)}
         </div>
       )}
@@ -566,7 +566,7 @@ export const DailyBilling = () => {
       >
         <form onSubmit={handleFormSubmit} className="space-y-4">
           {/* 1. Date & No. of Bills */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Date *</label>
               <input
@@ -595,7 +595,7 @@ export const DailyBilling = () => {
           </div>
 
           {/* 2. Total Sale Amount & GPay / UPI Amount */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
                 Total Sale Amount (₹) *
@@ -629,7 +629,7 @@ export const DailyBilling = () => {
           </div>
 
           {/* 3. Opening Balance & After 12 AM Cash Sale */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
                 Opening Balance (₹) *
@@ -671,7 +671,7 @@ export const DailyBilling = () => {
               {loadingSummary && <span className="text-[10px] text-brand-primary">Syncing...</span>}
             </div>
 
-            <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className={`rounded-xl px-3 py-2 border ${isCashNegative ? 'bg-rose-500/10 border-rose-500/35' : 'bg-emerald-500/10 border-emerald-500/25'}`}>
                 <span className="block text-[9px] uppercase font-bold text-emerald-300">Cash Amount (Calculated)</span>
                 <span className={`font-bold text-sm ${isCashNegative ? 'text-rose-400' : 'text-emerald-400'}`}>
@@ -738,7 +738,7 @@ export const DailyBilling = () => {
             )}
 
             {/* Closing Cash Highlight */}
-            <div className="pt-2 border-t border-dark-border flex items-center justify-between">
+            <div className="pt-2 border-t border-dark-border flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="text-[10px] uppercase font-bold text-gray-300">Expected Closing Cash in Drawer</span>
                 <span className="block text-[9px] text-gray-500">
@@ -793,6 +793,7 @@ export const DailyBilling = () => {
         isOpen={!!auditModalDate}
         onClose={() => setAuditModalDate(null)}
         title={auditModalDate ? `Audit History — ${auditModalDate}` : 'Audit History'}
+        maxWidthClass="max-w-2xl"
       >
         <div className="max-h-[65vh] overflow-y-auto pr-1">
           {loadingModalAudit ? (
