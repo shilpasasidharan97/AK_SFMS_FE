@@ -193,14 +193,21 @@ export const Settings = () => {
               {categories.map(c => (
                 <div key={c.id} className="p-3 bg-white/2 border border-white/5 rounded-xl flex items-center justify-between text-xs">
                   <div>
-                    <span className="font-bold text-white block">{c.name}</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-bold text-white">{c.name}</span>
+                      {c.show_in_quick_expense && (
+                        <span className="text-[8px] text-brand-primary bg-brand-primary/10 px-1.5 py-0.5 rounded font-bold uppercase">
+                          Quick List
+                        </span>
+                      )}
+                    </div>
                     <span className="text-[9px] text-gray-500">
-                      {c.isFixed ? `Fixed: ₹${c.amount.toLocaleString()}/mo` : 'Variable Flow'}
+                      {c.is_fixed ? `Fixed: ₹${Number(c.fixed_amount || 0).toLocaleString()}/mo` : 'Variable Flow'}
                     </span>
                   </div>
-                  {/* Lock standard categories, only allow deleting custom ones */}
-                  {['Rent', 'Electricity', 'Salaries', 'Miscellaneous'].includes(c.name) ? (
-                    <span className="text-[8px] text-gray-600 font-bold uppercase bg-white/2 px-1.5 py-0.5 rounded">System Code</span>
+                  {/* Lock system categories configured in Django Super Admin */}
+                  {c.is_system ? (
+                    <span className="text-[8px] text-gray-500 font-bold uppercase bg-white/5 px-1.5 py-0.5 rounded">System Locked</span>
                   ) : (
                     <button 
                       onClick={() => deleteCategory(c.id, currentUser)}

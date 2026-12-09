@@ -24,7 +24,7 @@ export const Dashboard = () => {
   const logoPath = appConfig.LOGO_PATH || '/logo.jpg';
   const appSuiteTitle = appConfig.APP_SUITE_TITLE || 'Shop Financial Management Suite';
   const appName = appConfig.APP_NAME || 'SFMS';
-  const { billing, purchases, expenses, ledger, upsertBilling, addExpense, toast } = useFinanceStore();
+  const { billing, purchases, expenses, ledger, categories, upsertBilling, addExpense } = useFinanceStore();
   const { notes, togglePin, toggleComplete } = useNotesStore();
   const navigate = useNavigate();
 
@@ -36,10 +36,18 @@ export const Dashboard = () => {
 
   // Manager quick expense state
   const [showQuickExpense, setShowQuickExpense] = useState(false);
-  const [expCategory, setExpCategory] = useState('Miscellaneous');
+  const [expCategory, setExpCategory] = useState('');
   const [expAmount, setExpAmount] = useState('');
   const [expPaidTo, setExpPaidTo] = useState('');
   const [expNote, setExpNote] = useState('');
+
+  const quickExpenseCategories = categories.filter(c => c.show_in_quick_expense);
+  const quickCategoryOptions = quickExpenseCategories.length > 0 ? quickExpenseCategories : categories;
+
+  const openQuickExpenseModal = () => {
+    setExpCategory(quickCategoryOptions[0]?.name || '');
+    setShowQuickExpense(true);
+  };
 
   if (!currentUser) return null;
   const role = currentUser.role;
@@ -332,7 +340,7 @@ export const Dashboard = () => {
                 <ArrowRight className="w-4 h-4 text-brand-primary group-hover:translate-x-1 transition-transform" />
               </button>
               <button 
-                onClick={() => setShowQuickExpense(true)}
+                onClick={openQuickExpenseModal}
                 className="p-4 bg-white/3 border border-dark-border hover:bg-white/5 rounded-2xl text-left transition-colors flex justify-between items-center group"
               >
                 <div>
@@ -378,14 +386,17 @@ export const Dashboard = () => {
               <div>
                 <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1">Category</label>
                 <select 
+                  required
                   value={expCategory} 
                   onChange={(e) => setExpCategory(e.target.value)}
                   className="w-full text-xs bg-glass-input rounded-xl px-3 py-2 text-white"
                 >
-                  <option value="Maintenance & Repairs">Maintenance & Repairs</option>
-                  <option value="Snacks & Hospitality">Snacks & Hospitality</option>
-                  <option value="Logistics & Transport">Logistics & Transport</option>
-                  <option value="Miscellaneous">Miscellaneous</option>
+                  {quickCategoryOptions.length === 0 && (
+                    <option value="" disabled>No quick categories configured</option>
+                  )}
+                  {quickCategoryOptions.map(cat => (
+                    <option key={cat.id} value={cat.name}>{cat.name}</option>
+                  ))}
                 </select>
               </div>
 

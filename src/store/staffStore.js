@@ -5,11 +5,21 @@ import { useFinanceStore } from './financeStore';
 export const useStaffStore = create((set, get) => {
   return {
     staff: [],
+    designations: [],
     advances: [],
     attendance: [],
     salaries: [],
 
     // 0. FETCH ACTIONS
+    fetchDesignations: async () => {
+      try {
+        const response = await client.get('designations/');
+        set({ designations: response.data });
+      } catch (err) {
+        console.error('Failed to fetch designations:', err);
+      }
+    },
+
     fetchStaff: async () => {
       try {
         const response = await client.get('staff/');
@@ -54,13 +64,15 @@ export const useStaffStore = create((set, get) => {
           phone: staffData.phone,
           designation: staffData.designation,
           join_date: staffData.join_date,
-          base_salary: Number(staffData.base_salary),
+          hourly_rate: Number(staffData.hourly_rate),
+          full_day_hours: Number(staffData.full_day_hours || 12),
+          half_day_hours: Number(staffData.half_day_hours || 6),
           is_active: true
         });
 
         // Audit Log
         const financeStore = useFinanceStore.getState();
-        financeStore.logAudit(user, `Added staff profile: ${response.data.name}`, 'Staff', response.data.id);
+        financeStore.logAudit(user, `Added staff profile: ${response.data.name} (₹${response.data.hourly_rate}/hr)`, 'Staff', response.data.id);
         
         await get().fetchStaff();
         financeStore.setToast({ type: 'success', message: `Staff profile for ${response.data.name} created` });
@@ -73,22 +85,32 @@ export const useStaffStore = create((set, get) => {
           errorMsg = err.response.data.detail || JSON.stringify(err.response.data);
         }
         financeStore.setToast({ type: 'error', message: errorMsg });
+        return null;
       }
     },
 
     updateStaff: async (staffId, updatedData, user) => {
       try {
-        const response = await client.patch(`staff/${staffId}/`, {
-          ...updatedData,
-          base_salary: updatedData.base_salary ? Number(updatedData.base_salary) : undefined
-        });
+        const payload = { ...updatedData };
+        if (payload.hourly_rate !== undefined && payload.hourly_rate !== '') {
+          payload.hourly_rate = Number(payload.hourly_rate);
+        }
+        if (payload.full_day_hours !== undefined && payload.full_day_hours !== '') {
+          payload.full_day_hours = Number(payload.full_day_hours);
+        }
+        if (payload.half_day_hours !== undefined && payload.half_day_hours !== '') {
+          payload.half_day_hours = Number(payload.half_day_hours);
+        }
+
+        const response = await client.patch(`staff/${staffId}/`, payload);
 
         // Audit Log
         const financeStore = useFinanceStore.getState();
-        financeStore.logAudit(user, `Updated staff profile: ${response.data.name}`, 'Staff', staffId);
+        financeStore.logAudit(user, `Updated staff profile: ${response.data.name} (₹${response.data.hourly_rate}/hr)`, 'Staff', staffId);
 
         await get().fetchStaff();
         financeStore.setToast({ type: 'success', message: `Staff profile for ${response.data.name} updated` });
+        return response.data;
       } catch (err) {
         console.error('Failed to update staff:', err);
         const financeStore = useFinanceStore.getState();
@@ -97,6 +119,7 @@ export const useStaffStore = create((set, get) => {
           errorMsg = err.response.data.detail || JSON.stringify(err.response.data);
         }
         financeStore.setToast({ type: 'error', message: errorMsg });
+        return null;
       }
     },
 
@@ -133,17 +156,33 @@ export const useStaffStore = create((set, get) => {
     // 2. ATTENDANCE ACTIONS
     saveBulkAttendance: async (dateStr, gridRecords, user) => {
       try {
-        await client.post('attendance/bulk-save/', {
+        const response = await client.post('attendance/bulk-save/', {
           dateStr,
-          gridRecords
+          gridRecords: gridRecords.map(r => ({
+            staff_id: r.staff_id,
+            status: r.status,
+            hours_worked: Number(r.hours_worked || 0),
+          }))
         });
 
         // Audit Log
         const financeStore = useFinanceStore.getState();
-        financeStore.logAudit(user, `Marked bulk attendance for date: ${dateStr}`, 'Attendance', dateStr);
+        const isPending = response.data?.approval_status === 'PENDING';
+        financeStore.logAudit(
+          user,
+          isPending
+            ? `Submitted attendance for Admin approval (${dateStr})`
+            : `Saved & approved attendance for date: ${dateStr}`,
+          'Attendance',
+          dateStr
+        );
 
         await get().fetchAttendance();
-        financeStore.setToast({ type: 'success', message: `Attendance saved for ${dateStr}` });
+        financeStore.setToast({
+          type: isPending ? 'warning' : 'success',
+          message: response.data?.detail || `Attendance saved for ${dateStr}`
+        });
+        return response.data;
       } catch (err) {
         console.error('Failed to save bulk attendance:', err);
         const financeStore = useFinanceStore.getState();
@@ -152,6 +191,55 @@ export const useStaffStore = create((set, get) => {
           errorMsg = err.response.data.detail || JSON.stringify(err.response.data);
         }
         financeStore.setToast({ type: 'error', message: errorMsg });
+        return null;
+      }
+    },
+
+    approveAttendance: async (dateStr, user, staffId = null) => {
+      try {
+        const payload = { dateStr };
+        if (staffId) payload.staff_id = staffId;
+        const response = await client.post('attendance/approve/', payload);
+
+        const financeStore = useFinanceStore.getState();
+        financeStore.logAudit(user, `Approved attendance for date: ${dateStr}`, 'Attendance', dateStr);
+
+        await get().fetchAttendance();
+        financeStore.setToast({ type: 'success', message: response.data?.detail || `Attendance approved for ${dateStr}` });
+        return response.data;
+      } catch (err) {
+        console.error('Failed to approve attendance:', err);
+        const financeStore = useFinanceStore.getState();
+        let errorMsg = 'Failed to approve attendance';
+        if (err.response && err.response.data) {
+          errorMsg = err.response.data.detail || JSON.stringify(err.response.data);
+        }
+        financeStore.setToast({ type: 'error', message: errorMsg });
+        return null;
+      }
+    },
+
+    rejectAttendance: async (dateStr, user, staffId = null) => {
+      try {
+        const payload = { dateStr };
+        if (staffId) payload.staff_id = staffId;
+        const response = await client.post('attendance/reject/', payload);
+
+        const financeStore = useFinanceStore.getState();
+        financeStore.logAudit(user, `Rejected pending attendance for date: ${dateStr}`, 'Attendance', dateStr);
+
+        await get().fetchAttendance();
+        financeStore.setToast({ type: 'warning', message: response.data?.detail || `Attendance request rejected for ${dateStr}` });
+        return response.data;
+      } catch (err) {
+        console.error('Failed to reject attendance:', err);
+        const financeStore = useFinanceStore.getState();
+        let errorMsg = 'Failed to reject attendance';
+        if (err.response && err.response.data) {
+          errorMsg = err.response.data.detail || JSON.stringify(err.response.data);
+        }
+        financeStore.setToast({ type: 'error', message: errorMsg });
+        return null;
       }
     },
 
