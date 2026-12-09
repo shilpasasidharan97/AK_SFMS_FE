@@ -1,16 +1,27 @@
 import { create } from 'zustand';
 import client from '../api/client';
+import { authStorage } from '../utils/authStorage';
+
+const extractErrorMessage = (err, fallback) => {
+  const data = err?.response?.data;
+  if (!data) return fallback;
+  if (typeof data === 'string') return data;
+  if (data.detail) return data.detail;
+  if (Array.isArray(data.non_field_errors) && data.non_field_errors.length > 0) {
+    return data.non_field_errors[0];
+  }
+  const firstKey = Object.keys(data)[0];
+  if (firstKey) {
+    const val = data[firstKey];
+    return Array.isArray(val) ? val[0] : String(val);
+  }
+  return fallback;
+};
 
 export const useAuthStore = create((set, get) => {
-  // Read initial current user from localStorage if it exists and has a token
-  let initialCurrentUser = null;
-  try {
-    const storedUser = localStorage.getItem('sfms_current_user');
-    const storedToken = localStorage.getItem('sfms_access_token');
-    initialCurrentUser = (storedUser && storedToken) ? JSON.parse(storedUser) : null;
-  } catch {
-    localStorage.removeItem('sfms_current_user');
-  }
+  const storedUser = authStorage.getUser();
+  const storedToken = authStorage.getAccessToken();
+  const initialCurrentUser = storedUser && storedToken ? storedUser : null;
 
   return {
     users: [],
@@ -19,38 +30,45 @@ export const useAuthStore = create((set, get) => {
     isLoading: false,
     error: null,
 
-    login: async (username, password) => {
+    login: async (username, password, rememberMe = false) => {
       set({ isLoading: true, error: null });
       try {
-        const response = await client.post('auth/login/', { username, password });
+        const response = await client.post('auth/login/', {
+          username: username.trim(),
+          password,
+        });
         const { access, refresh, user } = response.data;
-        
-        localStorage.setItem('sfms_access_token', access);
-        localStorage.setItem('sfms_refresh_token', refresh);
-        localStorage.setItem('sfms_current_user', JSON.stringify(user));
-        
-        set({ currentUser: user, isLoading: false });
-        get().logAudit(user, 'Logged in successfully', 'User', user.id);
+
+        authStorage.setSession(access, refresh, user, Boolean(rememberMe));
+        set({ currentUser: user, isLoading: false, error: null });
         return true;
       } catch (err) {
-        let msg = 'Authentication failed';
-        if (err.response && err.response.data) {
-          msg = err.response.data.detail || err.response.data.non_field_errors || msg;
-        }
+        const msg = extractErrorMessage(err, 'Invalid username or password.');
         set({ isLoading: false, error: msg });
         return false;
       }
     },
 
-    logout: () => {
-      const user = get().currentUser;
-      if (user) {
-        get().logAudit(user, 'Logged out', 'User', user.id);
+    refreshCurrentUser: async () => {
+      if (!authStorage.getAccessToken()) return null;
+      try {
+        const response = await client.get('auth/me/');
+        const fresh = response.data;
+        const prev = get().currentUser;
+        authStorage.updateUser(fresh);
+        if (JSON.stringify(prev) !== JSON.stringify(fresh)) {
+          set({ currentUser: fresh });
+        }
+        return fresh;
+      } catch (err) {
+        console.error('Failed to sync current user:', err);
+        return null;
       }
-      localStorage.removeItem('sfms_access_token');
-      localStorage.removeItem('sfms_refresh_token');
-      localStorage.removeItem('sfms_current_user');
-      set({ currentUser: null, users: [], assignees: [] });
+    },
+
+    logout: () => {
+      authStorage.clearSession();
+      set({ currentUser: null, users: [], assignees: [], error: null });
     },
 
     changePassword: async (currentPassword, newPassword) => {
@@ -60,22 +78,18 @@ export const useAuthStore = create((set, get) => {
           current_password: currentPassword,
           new_password: newPassword,
         });
-        
+
         const user = get().currentUser;
         if (user) {
           const updatedUser = { ...user, is_first_login: false };
-          localStorage.setItem('sfms_current_user', JSON.stringify(updatedUser));
+          authStorage.updateUser(updatedUser);
           set({ currentUser: updatedUser });
-          get().logAudit(updatedUser, 'Changed account password', 'User', user.id);
         }
-        return true;
+        return { ok: true };
       } catch (err) {
-        let msg = 'Password change failed';
-        if (err.response && err.response.data) {
-          msg = err.response.data.detail || JSON.stringify(err.response.data) || msg;
-        }
+        const msg = extractErrorMessage(err, 'Password change failed.');
         set({ error: msg });
-        return false;
+        return { ok: false, error: msg };
       }
     },
 
@@ -99,55 +113,37 @@ export const useAuthStore = create((set, get) => {
       }
     },
 
-    createUser: async (name, username, email, role, password) => {
-      const payload = { name, username, email, role };
-      if (password) {
+    createUser: async ({ name, username, email, designation, password }) => {
+      const payload = {
+        name: name.trim(),
+        username: username.trim(),
+        designation,
+      };
+      if (email && email.trim()) {
+        payload.email = email.trim();
+      }
+      if (password && password.trim()) {
         payload.password = password;
       }
       try {
         const response = await client.post('auth/users/', payload);
-        get().logAudit(get().currentUser, `Created new user account: ${name} (${role})`, 'User', response.data.id);
         await get().loadUsers();
-        return response.data;
+        return { ok: true, data: response.data };
       } catch (err) {
-        console.error('Failed to create user:', err);
-        throw err;
+        const msg = extractErrorMessage(err, 'Failed to create user account.');
+        return { ok: false, error: msg };
       }
     },
 
     updateUserStatus: async (userId, isActive) => {
       try {
         const response = await client.patch(`auth/users/${userId}/`, { is_active: isActive });
-        get().logAudit(
-          get().currentUser, 
-          `${isActive ? 'Activated' : 'Deactivated'} user account: ${response.data.name}`, 
-          'User', 
-          userId
-        );
         await get().loadUsers();
+        return { ok: true, data: response.data };
       } catch (err) {
-        console.error('Failed to update user status:', err);
+        const msg = extractErrorMessage(err, 'Failed to update user status.');
+        return { ok: false, error: msg };
       }
     },
-
-    logAudit: (user, action, modelName, objectId) => {
-      const auditLogs = JSON.parse(localStorage.getItem('sfms_audit_logs') || '[]');
-      const newLog = {
-        id: `audit-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-        user_name: user ? user.name : 'System',
-        user_role: user ? user.role : 'SYSTEM',
-        action,
-        model_name: modelName,
-        object_id: String(objectId),
-        timestamp: new Date().toISOString()
-      };
-      
-      const updatedLogs = [newLog, ...auditLogs].slice(0, 200);
-      localStorage.setItem('sfms_audit_logs', JSON.stringify(updatedLogs));
-    },
-
-    getAuditLogs: () => {
-      return JSON.parse(localStorage.getItem('sfms_audit_logs') || '[]');
-    }
   };
 });

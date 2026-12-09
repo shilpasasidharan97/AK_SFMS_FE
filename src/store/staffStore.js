@@ -75,7 +75,8 @@ export const useStaffStore = create((set, get) => {
         financeStore.logAudit(user, `Added staff profile: ${response.data.name} (₹${response.data.hourly_rate}/hr)`, 'Staff', response.data.id);
         
         await get().fetchStaff();
-        financeStore.setToast({ type: 'success', message: `Staff profile for ${response.data.name} created` });
+        const usernameHint = response.data.user_username ? ` (Login: @${response.data.user_username})` : '';
+        financeStore.setToast({ type: 'success', message: `Staff profile for ${response.data.name} created${usernameHint}` });
         return response.data;
       } catch (err) {
         console.error('Failed to add staff:', err);

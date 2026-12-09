@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { authStorage } from '../utils/authStorage';
 
 const getApiBaseUrl = () => {
   return window.APP_CONFIG?.API_BASE_URL || 'http://localhost:8000/api/v1/';
@@ -11,65 +12,50 @@ const client = axios.create({
   },
 });
 
-// Request interceptor to attach access token
+// Request interceptor to attach access token from active storage (localStorage or sessionStorage)
 client.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('sfms_access_token');
+    const token = authStorage.getAccessToken();
     if (token) {
       config.headers['Authorization'] = `Bearer ${token}`;
     }
     return config;
   },
-  (error) => {
-    return Promise.reject(error);
-  }
+  (error) => Promise.reject(error)
 );
 
 // Response interceptor to handle token refresh on 401
 client.interceptors.response.use(
-  (response) => {
-    return response;
-  },
+  (response) => response,
   async (error) => {
     const originalRequest = error.config;
     const reqUrl = originalRequest?.url || '';
     const isAuthEndpoint = reqUrl.includes('auth/login/') || reqUrl.includes('auth/token/refresh/');
 
-    // If error is 401 on a protected endpoint and not already retrying
     if (error.response && error.response.status === 401 && !originalRequest._retry && !isAuthEndpoint) {
       originalRequest._retry = true;
-      const refreshToken = localStorage.getItem('sfms_refresh_token');
+      const refreshToken = authStorage.getRefreshToken();
 
       if (refreshToken) {
         try {
-          // Call refresh token endpoint (use a separate axios request to avoid interceptors)
           const response = await axios.post(`${getApiBaseUrl()}auth/token/refresh/`, {
             refresh: refreshToken,
           });
 
           if (response.status === 200) {
             const { access, refresh } = response.data;
-            localStorage.setItem('sfms_access_token', access);
-            if (refresh) {
-              localStorage.setItem('sfms_refresh_token', refresh);
-            }
+            authStorage.updateTokens(access, refresh);
 
-            // Retry the original request
             originalRequest.headers['Authorization'] = `Bearer ${access}`;
             return client(originalRequest);
           }
         } catch (refreshError) {
-          // Refresh failed - log out user
           console.error('Refresh token failed:', refreshError);
-          localStorage.removeItem('sfms_access_token');
-          localStorage.removeItem('sfms_refresh_token');
-          localStorage.removeItem('sfms_current_user');
+          authStorage.clearSession();
           window.location.href = '/login';
         }
       } else {
-        // No refresh token available - log out
-        localStorage.removeItem('sfms_access_token');
-        localStorage.removeItem('sfms_current_user');
+        authStorage.clearSession();
         window.location.href = '/login';
       }
     }
