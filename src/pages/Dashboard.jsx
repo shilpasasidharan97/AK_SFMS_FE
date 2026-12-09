@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useAuthStore } from '../store/authStore';
 import { useFinanceStore } from '../store/financeStore';
 import { useNotesStore } from '../store/notesStore';
@@ -25,7 +25,7 @@ export const Dashboard = () => {
   const appSuiteTitle = appConfig.APP_SUITE_TITLE || 'Shop Financial Management Suite';
   const appName = appConfig.APP_NAME || 'SFMS';
   const { billing, purchases, expenses, ledger, categories, upsertBilling, addExpense } = useFinanceStore();
-  const { notes, togglePin, toggleComplete } = useNotesStore();
+  const { notes } = useNotesStore();
   const navigate = useNavigate();
 
   // Cashier billing form state
@@ -88,7 +88,15 @@ export const Dashboard = () => {
     .filter(e => (e.category_name || e.category) === 'Salaries')
     .reduce((sum, e) => sum + Number(e.amount || 0), 0);
 
-  const netChange = billingTotal - purchaseTotal - normalExpenseTotal - salariesTotal;
+  const todayLedger = ledger.find(l => l.date === todayStr);
+  const netChange = todayLedger
+    ? Number(todayLedger.closing_balance || 0) - Number(todayLedger.opening_balance || 0)
+    : billingTotal -
+      purchaseTotal -
+      todayExpenses
+        .filter(e => !['Salaries', 'Vendor Payments'].includes(e.category_name || e.category))
+        .reduce((sum, e) => sum + Number(e.amount || 0), 0) -
+      salariesTotal;
 
   // Backend returns ledger ordered by -date (newest first)
   const currentBalance = ledger.length > 0 ? Number(ledger[0].closing_balance || 0) : 0;

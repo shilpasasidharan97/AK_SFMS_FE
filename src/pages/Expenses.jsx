@@ -4,7 +4,7 @@ import { useFinanceStore } from '../store/financeStore';
 import { DataTable } from '../components/DataTable';
 import { EntryFormModal } from '../components/EntryFormModal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { Plus, Trash2, FileText, Image as ImageIcon, Search, Info } from 'lucide-react';
+import { Plus, Trash2, FileText, Image as ImageIcon } from 'lucide-react';
 
 export const Expenses = () => {
   const currentUser = useAuthStore(state => state.currentUser);
@@ -115,6 +115,7 @@ export const Expenses = () => {
             catName === 'Rent' ? 'bg-green-600/15 text-green-400' :
             catName === 'Electricity' ? 'bg-amber-500/10 text-amber-400' :
             catName === 'Salaries' ? 'bg-emerald-500/10 text-emerald-400' :
+            catName === 'Vendor Payments' ? 'bg-blue-500/15 text-blue-400' :
             'bg-gray-500/15 text-gray-400'
           }`}>
             {catName}
@@ -163,7 +164,9 @@ export const Expenses = () => {
       sortable: false,
       render: (row) => (
         <div>
-          {isOwner ? (
+          {row.vendor_payment ? (
+            <span className="text-[10px] text-blue-400/80 italic">Vendor Ledger</span>
+          ) : isOwner ? (
             <button 
               onClick={() => {
                 setSelectedId(row.id);

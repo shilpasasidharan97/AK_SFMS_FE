@@ -3,6 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { useStaffStore } from '../store/staffStore';
 import { EntryFormModal } from '../components/EntryFormModal';
+import {
+  sanitizePhoneInput,
+  getPhoneError,
+  isValidPhone,
+  getNameError,
+  isValidName,
+  getAmountError,
+} from '../utils/validators';
 import { Users, UserPlus, Phone, Briefcase, Calendar, BadgeIndianRupee, ChevronRight, Clock, Pencil, Wallet } from 'lucide-react';
 
 const getTodayLocalStr = () => {
@@ -53,13 +61,29 @@ export const StaffList = () => {
     [pendingSalaryByStaff]
   );
 
+  const todayStr = getTodayLocalStr();
+  const nameError = getNameError(name, 'Full name');
+  const duplicateStaffPhone = useMemo(() => {
+    const cleaned = phone.trim();
+    if (!isValidPhone(cleaned)) return false;
+    return staff.some(
+      s => s.phone === cleaned && (!editingMember || String(s.id) !== String(editingMember.id))
+    );
+  }, [staff, phone, editingMember]);
+  const phoneError =
+    getPhoneError(phone) ||
+    (duplicateStaffPhone ? 'A staff member with this phone number already exists.' : '');
+  const hourlyRateError = getAmountError(hourlyRate, { label: 'Hourly rate' });
+
   const isFormValid = Boolean(
-    name.trim() &&
-    phone.trim() &&
+    isValidName(name) &&
+    isValidPhone(phone) &&
+    !duplicateStaffPhone &&
     String(hourlyRate).trim() !== '' &&
     Number(hourlyRate) > 0 &&
     designation &&
-    joinDate
+    joinDate &&
+    joinDate <= todayStr
   );
 
   const openAddModal = () => {
@@ -76,7 +100,7 @@ export const StaffList = () => {
     e.stopPropagation();
     setEditingMember(member);
     setName(member.name || '');
-    setPhone(member.phone || '');
+    setPhone(sanitizePhoneInput(member.phone || ''));
     setDesignation(member.designation || '');
     setJoinDate(member.join_date || getTodayLocalStr());
     setHourlyRate(String(member.hourly_rate ?? ''));
@@ -273,38 +297,43 @@ export const StaffList = () => {
             <input 
               type="text" 
               required
+              maxLength={150}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Enter full name"
-              className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5"
+              className={`w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 ${nameError ? 'border border-rose-500/60' : ''}`}
             />
+            {nameError && <p className="text-[10px] text-rose-400 mt-1">{nameError}</p>}
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Phone Number</label>
+              <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Phone Number (10 digits)</label>
               <input 
                 type="tel" 
+                inputMode="numeric"
                 required
-                maxLength="10"
+                maxLength={10}
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => setPhone(sanitizePhoneInput(e.target.value))}
                 placeholder="9876543210"
-                className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5"
+                className={`w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 ${phoneError ? 'border border-rose-500/60' : ''}`}
               />
+              {phoneError && <p className="text-[10px] text-rose-400 mt-1">{phoneError}</p>}
             </div>
             <div>
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Hourly Rate (₹ / hr)</label>
               <input 
                 type="number" 
                 required
-                min="0"
+                min="0.5"
                 step="0.5"
                 value={hourlyRate}
                 onChange={(e) => setHourlyRate(e.target.value)}
                 placeholder="50"
-                className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5"
+                className={`w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 ${hourlyRateError ? 'border border-rose-500/60' : ''}`}
               />
+              {hourlyRateError && <p className="text-[10px] text-rose-400 mt-1">{hourlyRateError}</p>}
             </div>
           </div>
 
@@ -333,6 +362,7 @@ export const StaffList = () => {
               <input 
                 type="date" 
                 required
+                max={todayStr}
                 value={joinDate}
                 onChange={(e) => setJoinDate(e.target.value)}
                 className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5"

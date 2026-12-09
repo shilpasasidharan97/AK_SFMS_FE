@@ -1,4 +1,3 @@
-import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { PrivateRoute } from './PrivateRoute';
 import { RoleGuard } from './RoleGuard';
@@ -9,6 +8,8 @@ import Login from '../pages/Login';
 import Dashboard from '../pages/Dashboard';
 import DailyBilling from '../pages/DailyBilling';
 import Purchases from '../pages/Purchases';
+import Vendors from '../pages/Vendors';
+import VendorDetail from '../pages/VendorDetail';
 import Expenses from '../pages/Expenses';
 import CashFlow from '../pages/CashFlow';
 import StaffList from '../pages/StaffList';
@@ -52,6 +53,26 @@ export const AppRouter = () => {
             <Layout>
               <RoleGuard allowedRoles={['OWNER', 'MANAGER']}>
                 <Purchases />
+              </RoleGuard>
+            </Layout>
+          } 
+        />
+        <Route 
+          path="/vendors" 
+          element={
+            <Layout>
+              <RoleGuard allowedRoles={['OWNER', 'MANAGER']}>
+                <Vendors />
+              </RoleGuard>
+            </Layout>
+          } 
+        />
+        <Route 
+          path="/vendors/:id" 
+          element={
+            <Layout>
+              <RoleGuard allowedRoles={['OWNER', 'MANAGER']}>
+                <VendorDetail />
               </RoleGuard>
             </Layout>
           } 

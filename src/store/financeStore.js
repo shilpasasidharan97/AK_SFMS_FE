@@ -139,14 +139,26 @@ export const useFinanceStore = create((set, get) => {
     addPurchase: async (purchaseData, user) => {
       try {
         const response = await client.post('purchases/', purchaseData);
-        const name = purchaseData.type === 'Supplier' ? purchaseData.supplier_name : purchaseData.purchased_from;
+        const name = response.data.vendor_name || (purchaseData.type === 'Supplier' ? purchaseData.supplier_name : purchaseData.purchased_from);
         
         get().logAudit(user, `Added ${purchaseData.type} purchase from ${name} (₹${purchaseData.amount})`, 'PurchaseEntry', response.data.id);
 
         // Reload data
         await get().fetchPurchases();
-        await get().fetchLedger();
+        if (user?.role === 'OWNER') {
+          await get().fetchLedger();
+        }
+        if (purchaseData.vendor || response.data.vendor) {
+          const { usePartiesStore } = await import('./partiesStore');
+          await Promise.all([
+            usePartiesStore.getState().fetchVendors(),
+            usePartiesStore.getState().fetchVendorPayments(),
+            get().fetchExpenses(),
+            get().fetchCategories(),
+          ]);
+        }
         get().setToast({ type: 'success', message: 'Purchase logged successfully' });
+        return response.data;
       } catch (err) {
         console.error('Failed to add purchase:', err);
         let errorMsg = 'Failed to log purchase';
@@ -154,6 +166,7 @@ export const useFinanceStore = create((set, get) => {
           errorMsg = err.response.data.detail || JSON.stringify(err.response.data);
         }
         get().setToast({ type: 'error', message: errorMsg });
+        return null;
       }
     },
 
@@ -165,7 +178,17 @@ export const useFinanceStore = create((set, get) => {
 
         // Reload data
         await get().fetchPurchases();
-        await get().fetchLedger();
+        if (user?.role === 'OWNER') {
+          await get().fetchLedger();
+        }
+        if (target?.vendor) {
+          const { usePartiesStore } = await import('./partiesStore');
+          await Promise.all([
+            usePartiesStore.getState().fetchVendors(),
+            usePartiesStore.getState().fetchVendorPayments(),
+            get().fetchExpenses(),
+          ]);
+        }
         get().setToast({ type: 'warning', message: 'Purchase record deleted' });
       } catch (err) {
         console.error('Failed to delete purchase:', err);
