@@ -10,6 +10,7 @@ export const useFinanceStore = create((set, get) => {
     ledger: [],
     adjustments: [],
     categories: [],
+    dashboardSummary: null,
     toast: null,
 
     // Trigger toast notification helper
@@ -96,6 +97,20 @@ export const useFinanceStore = create((set, get) => {
         set({ adjustments: response.data });
       } catch (err) {
         console.error('Failed to fetch adjustments:', err);
+      }
+    },
+
+    fetchDashboardSummary: async (dateStr = '') => {
+      try {
+        const url = dateStr
+          ? `dashboard/summary/?date=${encodeURIComponent(dateStr)}`
+          : 'dashboard/summary/';
+        const response = await client.get(url);
+        set({ dashboardSummary: response.data });
+        return response.data;
+      } catch (err) {
+        console.error('Failed to fetch dashboard summary:', err);
+        return null;
       }
     },
 

@@ -1,10 +1,18 @@
-import React, { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useAuthStore } from '../store/authStore';
 import { useFinanceStore } from '../store/financeStore';
 import { DataTable } from '../components/DataTable';
 import { EntryFormModal } from '../components/EntryFormModal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { Plus, Trash2, FileText, Image as ImageIcon } from 'lucide-react';
+import { Plus, Trash2, FileText, Image as ImageIcon, Wallet, Calendar, TrendingDown, Layers } from 'lucide-react';
+
+const getTodayLocalStr = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const formatCurrency = (val) =>
+  `₹${Number(val || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export const Expenses = () => {
   const currentUser = useAuthStore(state => state.currentUser);
@@ -31,20 +39,39 @@ export const Expenses = () => {
   const isOwner = currentUser?.role === 'OWNER';
 
   // Apply filters on top of store expenses
-  const filteredExpenses = React.useMemo(() => {
+  const filteredExpenses = useMemo(() => {
     let result = [...expenses];
     
     if (selectedCategory !== 'ALL') {
       result = result.filter(e => (e.category_name || e.category) === selectedCategory);
     }
     if (minAmount) {
-      result = result.filter(e => e.amount >= Number(minAmount));
+      result = result.filter(e => Number(e.amount || 0) >= Number(minAmount));
     }
     if (maxAmount) {
-      result = result.filter(e => e.amount <= Number(maxAmount));
+      result = result.filter(e => Number(e.amount || 0) <= Number(maxAmount));
     }
     return result;
   }, [expenses, selectedCategory, minAmount, maxAmount]);
+
+  const expenseMetrics = useMemo(() => {
+    const todayStr = getTodayLocalStr();
+    const monthPrefix = todayStr.slice(0, 7);
+    const filteredTotal = filteredExpenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+    const todayTotal = expenses
+      .filter(e => e.date === todayStr)
+      .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+    const monthTotal = expenses
+      .filter(e => (e.date || '').startsWith(monthPrefix))
+      .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+    return {
+      filteredTotal,
+      filteredCount: filteredExpenses.length,
+      todayTotal,
+      monthTotal,
+      categoriesCount: categories.length,
+    };
+  }, [expenses, filteredExpenses, categories]);
 
   const isFormValid = Boolean(
     date &&
@@ -203,6 +230,60 @@ export const Expenses = () => {
           <Plus className="w-4 h-4" />
           <span>Log Expense</span>
         </button>
+      </div>
+
+      {/* Expense Overview KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-glass border border-rose-500/25 rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p className="text-[10px] uppercase tracking-wider font-semibold text-rose-300">Total Expenses</p>
+            <p className="text-xl font-bold font-heading text-rose-400 mt-1">
+              {formatCurrency(expenseMetrics.filteredTotal)}
+            </p>
+            <p className="text-[10px] text-gray-400 mt-0.5">
+              {expenseMetrics.filteredCount} record{expenseMetrics.filteredCount === 1 ? '' : 's'} shown
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/25 flex items-center justify-center">
+            <Wallet className="w-5 h-5 text-rose-400" />
+          </div>
+        </div>
+
+        <div className="bg-glass border border-dark-border rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p className="text-[10px] uppercase tracking-wider font-semibold text-gray-400">Today&apos;s Expenses</p>
+            <p className="text-xl font-bold font-heading text-amber-400 mt-1">
+              {formatCurrency(expenseMetrics.todayTotal)}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
+            <TrendingDown className="w-5 h-5 text-amber-400" />
+          </div>
+        </div>
+
+        <div className="bg-glass border border-dark-border rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p className="text-[10px] uppercase tracking-wider font-semibold text-gray-400">This Month</p>
+            <p className="text-xl font-bold font-heading text-white mt-1">
+              {formatCurrency(expenseMetrics.monthTotal)}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-brand-primary/10 border border-brand-primary/20 flex items-center justify-center">
+            <Calendar className="w-5 h-5 text-brand-primary" />
+          </div>
+        </div>
+
+        <div className="bg-glass border border-dark-border rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p className="text-[10px] uppercase tracking-wider font-semibold text-gray-400">Expense Categories</p>
+            <p className="text-xl font-bold font-heading text-emerald-400 mt-1">
+              {expenseMetrics.categoriesCount}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
+            <Layers className="w-5 h-5 text-emerald-400" />
+          </div>
+        </div>
       </div>
 
       {/* Expense Filter Controls Grid */}

@@ -7,7 +7,7 @@ import { DataTable } from '../components/DataTable';
 import { EntryFormModal } from '../components/EntryFormModal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { getMinTextError, isValidMinText, getAmountError } from '../utils/validators';
-import { Plus, Trash2, ExternalLink } from 'lucide-react';
+import { Plus, Trash2, ExternalLink, ShoppingBag, CheckCircle2, Wallet, AlertCircle } from 'lucide-react';
 
 const PAID_MODES = [
   { value: 'CASH', label: 'Cash' },
@@ -66,8 +66,33 @@ export const Purchases = () => {
     [vendors]
   );
 
+  // Overall Purchases KPI summary (reflecting live vendor settlements + ad-hoc credit purchases)
+  const purchaseMetrics = useMemo(() => {
+    const totalPurchased = purchases.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+    const vendorRemaining = vendors.reduce((sum, v) => sum + Number(v.remaining_balance || 0), 0);
+    const adhocCreditRemaining = purchases
+      .filter(p => !p.vendor && p.payment_mode === 'CREDIT')
+      .reduce((sum, p) => sum + Number(p.remaining_amount ?? p.amount ?? 0), 0);
+    const totalToPay = vendorRemaining + adhocCreditRemaining;
+    const totalPaid = Math.max(0, totalPurchased - totalToPay);
+    const pendingVendorsCount = vendors.filter(v => Number(v.remaining_balance || 0) > 0).length;
+    const pendingAdhocCount = purchases.filter(p => !p.vendor && p.payment_mode === 'CREDIT').length;
+    return {
+      totalOrders: purchases.length,
+      totalPurchased,
+      totalPaid,
+      totalToPay,
+      pendingCount: pendingVendorsCount + pendingAdhocCount,
+    };
+  }, [purchases, vendors]);
+
   // Supplier / Vendor aggregations (Owner only)
   const supplierSummaries = useMemo(() => {
+    const vendorMap = {};
+    vendors.forEach(v => {
+      vendorMap[String(v.id)] = v;
+    });
+
     const map = {};
     purchases
       .filter(p => p.type === 'Supplier')
@@ -90,8 +115,23 @@ export const Purchases = () => {
         map[key].remaining += Number(p.remaining_amount || 0);
         map[key].transactionsCount += 1;
       });
-    return Object.values(map).sort((a, b) => b.total - a.total);
-  }, [purchases]);
+
+    // For linked vendors, use true vendor-level paid & remaining (includes on-account settlements)
+    return Object.values(map)
+      .map(item => {
+        const v = item.vendorId ? vendorMap[String(item.vendorId)] : null;
+        if (v) {
+          return {
+            ...item,
+            total: Number(v.total_purchased || item.total),
+            paid: Number(v.total_paid || item.paid),
+            remaining: Number(v.remaining_balance || 0),
+          };
+        }
+        return item;
+      })
+      .sort((a, b) => b.remaining - a.remaining || b.total - a.total);
+  }, [purchases, vendors]);
 
   const parsedAmount = Number(amount);
   const parsedPartial = Number(partialPaidAmount);
@@ -387,6 +427,62 @@ export const Purchases = () => {
           <Plus className="w-4 h-4" />
           <span>Add New Purchase</span>
         </button>
+      </div>
+
+      {/* Purchase Overview KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-glass border border-dark-border rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p className="text-[10px] uppercase tracking-wider font-semibold text-gray-400">Total Purchased</p>
+            <p className="text-xl font-bold font-heading text-white mt-1">
+              {formatCurrency(purchaseMetrics.totalPurchased)}
+            </p>
+            <p className="text-[10px] text-gray-500 mt-0.5">
+              {purchaseMetrics.totalOrders} purchase{purchaseMetrics.totalOrders === 1 ? '' : 's'}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-brand-primary/10 border border-brand-primary/20 flex items-center justify-center">
+            <ShoppingBag className="w-5 h-5 text-brand-primary" />
+          </div>
+        </div>
+
+        <div className="bg-glass border border-dark-border rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p className="text-[10px] uppercase tracking-wider font-semibold text-gray-400">Total Paid</p>
+            <p className="text-xl font-bold font-heading text-emerald-400 mt-1">
+              {formatCurrency(purchaseMetrics.totalPaid)}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
+            <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+          </div>
+        </div>
+
+        <div className="bg-glass border border-dark-border rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p className="text-[10px] uppercase tracking-wider font-semibold text-gray-400">Pending Payables</p>
+            <p className="text-xl font-bold font-heading text-amber-400 mt-1">
+              {purchaseMetrics.pendingCount}
+            </p>
+            <p className="text-[10px] text-gray-500 mt-0.5">Unsettled vendors / credit bills</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
+            <AlertCircle className="w-5 h-5 text-amber-400" />
+          </div>
+        </div>
+
+        <div className="bg-glass border border-rose-500/25 rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p className="text-[10px] uppercase tracking-wider font-semibold text-rose-300">Total Amount to Pay</p>
+            <p className="text-xl font-bold font-heading text-rose-400 mt-1">
+              {formatCurrency(purchaseMetrics.totalToPay)}
+            </p>
+            <p className="text-[10px] text-gray-400 mt-0.5">Remaining credit balance due</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/25 flex items-center justify-center">
+            <Wallet className="w-5 h-5 text-rose-400" />
+          </div>
+        </div>
       </div>
 
       {/* Tabs */}

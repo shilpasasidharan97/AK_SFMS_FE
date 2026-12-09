@@ -1,17 +1,15 @@
 import { useState, useEffect } from 'react';
 import { useAuthStore } from '../store/authStore';
 import { useFinanceStore } from '../store/financeStore';
-import { useNotesStore } from '../store/notesStore';
 import { StatCard } from '../components/StatCard';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts';
 import { 
   Wallet, 
   TrendingUp, 
   TrendingDown, 
-  ShoppingBag, 
+  UserRound,
   PlusCircle, 
   Pin, 
-  Sparkles,
   ReceiptIndianRupee, 
   Clock,
   ArrowRight
@@ -24,8 +22,15 @@ export const Dashboard = () => {
   const logoPath = appConfig.LOGO_PATH || '/logo.jpg';
   const appSuiteTitle = appConfig.APP_SUITE_TITLE || 'Shop Financial Management Suite';
   const appName = appConfig.APP_NAME || 'SFMS';
-  const { billing, purchases, expenses, ledger, categories, upsertBilling, fetchBillingDaySummary, addExpense } = useFinanceStore();
-  const { notes } = useNotesStore();
+  const {
+    billing,
+    categories,
+    dashboardSummary,
+    fetchDashboardSummary,
+    upsertBilling,
+    fetchBillingDaySummary,
+    addExpense,
+  } = useFinanceStore();
   const navigate = useNavigate();
 
   const todayStr = (() => {
@@ -43,12 +48,14 @@ export const Dashboard = () => {
   const [staffDaySummary, setStaffDaySummary] = useState(null);
 
   useEffect(() => {
-    if (currentUser?.role === 'STAFF') {
+    if (!currentUser || currentUser.role === 'DEFAULT') return;
+    fetchDashboardSummary(todayStr);
+    if (currentUser.role === 'STAFF') {
       fetchBillingDaySummary(todayStr).then(data => {
         if (data) setStaffDaySummary(data);
       });
     }
-  }, [currentUser, todayStr, fetchBillingDaySummary]);
+  }, [currentUser, todayStr, fetchDashboardSummary, fetchBillingDaySummary]);
 
   // Manager quick expense state
   const [showQuickExpense, setShowQuickExpense] = useState(false);
@@ -103,44 +110,30 @@ export const Dashboard = () => {
   if (!currentUser) return null;
   const role = currentUser.role;
 
-  // Helper to find financial parameters for today
-  const billingTotal = todayBilling ? Number(todayBilling.grand_total || 0) : 0;
-  const billsCount = todayBilling ? todayBilling.total_bills : 0;
+  // Server-aggregated dashboard summary values (GET /api/v1/dashboard/summary/)
+  const hasTodayBilling = Boolean(dashboardSummary?.has_today_billing ?? todayBilling);
+  const billingTotal = Number(dashboardSummary?.daily_revenue ?? todayBilling?.grand_total ?? 0);
+  const billsCount = Number(dashboardSummary?.bills_count ?? todayBilling?.total_bills ?? 0);
 
-  const todayPurchases = purchases.filter(p => p.date === todayStr);
-  const purchaseTotal = todayPurchases.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+  const dailyExpenseTotal = Number(dashboardSummary?.daily_expense || 0);
+  const dailyExpenseCount = Number(dashboardSummary?.daily_expense_count || 0);
 
-  const todayExpenses = expenses.filter(e => e.date === todayStr);
-  const normalExpenseTotal = todayExpenses
-    .filter(e => (e.category_name || e.category) !== 'Salaries')
-    .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+  const totalCustomerCredit = Number(dashboardSummary?.total_customer_credit || 0);
+  const dueCustomersCount = Number(dashboardSummary?.due_customers_count || 0);
 
-  const salariesTotal = todayExpenses
-    .filter(e => (e.category_name || e.category) === 'Salaries')
-    .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+  const vendorAndPurchasePayable = Number(dashboardSummary?.vendor_and_purchase_payable || 0);
+  const pendingVendorCount = Number(dashboardSummary?.pending_vendor_count || 0);
+  const pendingSalariesTotal = Number(dashboardSummary?.pending_salaries_total || 0);
 
-  const todayLedger = ledger.find(l => l.date === todayStr);
-  const netChange = todayLedger
-    ? Number(todayLedger.closing_balance || 0) - Number(todayLedger.opening_balance || 0)
-    : billingTotal -
-      purchaseTotal -
-      todayExpenses
-        .filter(e => !['Salaries', 'Vendor Payments', 'Purchases'].includes(e.category_name || e.category))
-        .reduce((sum, e) => sum + Number(e.amount || 0), 0) -
-      salariesTotal;
+  const ownerTotalToPay = Number(dashboardSummary?.total_amount_to_pay || 0);
+  const ownerPayableDescription =
+    pendingSalariesTotal > 0
+      ? `Vendors ₹${vendorAndPurchasePayable.toLocaleString()} · Salaries ₹${pendingSalariesTotal.toLocaleString()}`
+      : `${pendingVendorCount} unsettled vendor / credit bill${pendingVendorCount === 1 ? '' : 's'}`;
 
-  // Backend returns ledger ordered by -date (newest first)
-  const currentBalance = ledger.length > 0 ? Number(ledger[0].closing_balance || 0) : 0;
-
-  // Chart data for Owner (most recent 7 days in chronological order)
-  const chartData = ledger.slice(0, 7).reverse().map(item => ({
-    name: item.date.split('-').slice(1).join('/'), // Format MM/DD
-    Revenue: Number(item.billing_total || 0) + Number(item.customer_receipts_total || 0),
-    Expenses: Number(item.expense_total || 0) + Number(item.purchase_total || 0) + Number(item.salary_total || 0)
-  }));
-
-  // Retrieve pinned notes
-  const pinnedNotes = notes.filter(n => n.is_pinned);
+  const chartData = dashboardSummary?.chart_data || [];
+  const pinnedNotes = dashboardSummary?.pinned_notes || [];
+  const totalNotesCount = dashboardSummary?.total_notes_count ?? pinnedNotes.length;
 
   // Submit cashier sales log
   const handleCashierSubmit = async (e) => {
@@ -165,13 +158,19 @@ export const Dashboard = () => {
       setGpayAmount('');
       setAfter12amCash('');
       setBillNote('');
+      await Promise.all([
+        fetchDashboardSummary(todayStr),
+        fetchBillingDaySummary(todayStr).then(data => {
+          if (data) setStaffDaySummary(data);
+        }),
+      ]);
     }
   };
 
   // Submit manager quick expense
-  const handleManagerExpenseSubmit = (e) => {
+  const handleManagerExpenseSubmit = async (e) => {
     e.preventDefault();
-    addExpense({
+    const res = await addExpense({
       date: todayStr,
       category: expCategory,
       amount: Number(expAmount),
@@ -179,12 +178,15 @@ export const Dashboard = () => {
       note: expNote,
       receipt: null
     }, currentUser);
-    
-    // Clear and close
-    setExpAmount('');
-    setExpPaidTo('');
-    setExpNote('');
-    setShowQuickExpense(false);
+
+    if (res) {
+      await fetchDashboardSummary(todayStr);
+      // Clear and close
+      setExpAmount('');
+      setExpPaidTo('');
+      setExpNote('');
+      setShowQuickExpense(false);
+    }
   };
 
   // 1. OWNER VIEW LAYOUT
@@ -192,41 +194,38 @@ export const Dashboard = () => {
     return (
       <div className="space-y-6 animate-fade-in">
         {/* Row 1: Key Metrics */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard 
-            title="Total Cash Balance" 
-            value={`₹${currentBalance.toLocaleString()}`}
-            icon={Wallet} 
-            color="violet"
-            description="Closing hand/bank balance"
-          />
-          <StatCard 
-            title="Today's Revenue" 
+            title="Daily Revenue" 
             value={`₹${billingTotal.toLocaleString()}`}
             icon={TrendingUp} 
             color="emerald"
-            description="Total billing receipts today"
+            description={`${billsCount} bill${billsCount === 1 ? '' : 's'} logged today`}
+            onClick={() => navigate('/billing')}
           />
           <StatCard 
-            title="Today's Purchases" 
-            value={`₹${purchaseTotal.toLocaleString()}`}
-            icon={ShoppingBag} 
-            color="amber"
-            description={`${todayPurchases.length} supplier/shop trips`}
-          />
-          <StatCard 
-            title="Today's Expenses" 
-            value={`₹${(normalExpenseTotal + salariesTotal).toLocaleString()}`}
+            title="Daily Expense" 
+            value={`₹${dailyExpenseTotal.toLocaleString()}`}
             icon={TrendingDown} 
             color="rose"
-            description="Rent, utilities, petty cash"
+            description={`${dailyExpenseCount} expense entr${dailyExpenseCount === 1 ? 'y' : 'ies'} today`}
+            onClick={() => navigate('/expenses')}
           />
           <StatCard 
-            title="Today's Net Flow" 
-            value={`${netChange >= 0 ? '+' : ''}₹${netChange.toLocaleString()}`}
-            icon={Sparkles} 
-            color={netChange >= 0 ? "emerald" : "rose"}
-            description="Daily net income change"
+            title="Customer Credit Due" 
+            value={`₹${totalCustomerCredit.toLocaleString()}`}
+            icon={UserRound} 
+            color="amber"
+            description={`${dueCustomersCount} customer${dueCustomersCount === 1 ? '' : 's'} need to pay`}
+            onClick={() => navigate('/customers')}
+          />
+          <StatCard 
+            title="Total Amount to Pay" 
+            value={`₹${ownerTotalToPay.toLocaleString()}`}
+            icon={Wallet} 
+            color="rose"
+            description={ownerPayableDescription}
+            onClick={() => navigate('/vendors')}
           />
         </div>
 
@@ -301,7 +300,7 @@ export const Dashboard = () => {
             {/* Live sync indicator */}
             <div className="border-t border-dark-border pt-3 mt-4 text-[10px] text-gray-400 flex items-center gap-2">
               <Clock className="w-3.5 h-3.5 text-brand-success" />
-              <span>Synced with live database ({notes.length} notes)</span>
+              <span>Synced with live database ({totalNotesCount} notes)</span>
             </div>
           </div>
         </div>
@@ -347,21 +346,39 @@ export const Dashboard = () => {
   if (role === 'MANAGER') {
     return (
       <div className="space-y-6 animate-fade-in">
-        {/* Row 1: Limited Metrics */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Row 1: Manager Key Metrics */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard 
-            title="Today's Sales Income" 
+            title="Daily Revenue" 
             value={`₹${billingTotal.toLocaleString()}`}
             icon={TrendingUp} 
             color="emerald"
             description={`Recorded ${billsCount} bill entries today`}
+            onClick={() => navigate('/billing')}
           />
           <StatCard 
-            title="Today's Operational Outflows" 
-            value={`₹${normalExpenseTotal.toLocaleString()}`}
+            title="Daily Expense" 
+            value={`₹${dailyExpenseTotal.toLocaleString()}`}
             icon={TrendingDown} 
             color="rose"
-            description="Excludes purchasing & salary records"
+            description={`${dailyExpenseCount} expense entr${dailyExpenseCount === 1 ? 'y' : 'ies'} today`}
+            onClick={() => navigate('/expenses')}
+          />
+          <StatCard 
+            title="Customer Credit Due" 
+            value={`₹${totalCustomerCredit.toLocaleString()}`}
+            icon={UserRound} 
+            color="amber"
+            description={`${dueCustomersCount} customer${dueCustomersCount === 1 ? '' : 's'} need to pay`}
+            onClick={() => navigate('/customers')}
+          />
+          <StatCard 
+            title="Total Amount to Pay" 
+            value={`₹${vendorAndPurchasePayable.toLocaleString()}`}
+            icon={Wallet} 
+            color="rose"
+            description={`${pendingVendorCount} unsettled vendor / credit bill${pendingVendorCount === 1 ? '' : 's'}`}
+            onClick={() => navigate('/vendors')}
           />
         </div>
 
@@ -529,9 +546,9 @@ export const Dashboard = () => {
           <div>
             <span className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">Today's Sales Count</span>
             <h2 className="text-xl font-bold font-heading text-white mt-1">
-              {todayBilling ? `₹${billingTotal.toLocaleString()}` : 'Not logged yet'}
+              {hasTodayBilling ? `₹${billingTotal.toLocaleString()}` : 'Not logged yet'}
             </h2>
-            {todayBilling && <p className="text-[10px] text-gray-400 mt-1">{billsCount} bills registered total</p>}
+            {hasTodayBilling && <p className="text-[10px] text-gray-400 mt-1">{billsCount} bills registered total</p>}
           </div>
 
           <div className="p-3 bg-brand-primary/10 rounded-2xl text-brand-primary">
