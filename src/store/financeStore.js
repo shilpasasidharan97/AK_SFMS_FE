@@ -4,6 +4,7 @@ import client from '../api/client';
 export const useFinanceStore = create((set, get) => {
   return {
     billing: [],
+    billingAuditLogs: [],
     purchases: [],
     expenses: [],
     ledger: [],
@@ -35,6 +36,30 @@ export const useFinanceStore = create((set, get) => {
         set({ billing: response.data });
       } catch (err) {
         console.error('Failed to fetch billing:', err);
+      }
+    },
+
+    fetchBillingAuditLogs: async (dateStr = '') => {
+      try {
+        const url = dateStr ? `billing/audit-logs/?date=${encodeURIComponent(dateStr)}` : 'billing/audit-logs/';
+        const response = await client.get(url);
+        if (!dateStr) {
+          set({ billingAuditLogs: response.data });
+        }
+        return response.data;
+      } catch (err) {
+        console.error('Failed to fetch billing audit logs:', err);
+        return [];
+      }
+    },
+
+    fetchBillingDaySummary: async (dateStr) => {
+      try {
+        const response = await client.get(`billing/day-summary/?date=${encodeURIComponent(dateStr)}`);
+        return response.data;
+      } catch (err) {
+        console.error('Failed to fetch billing day summary:', err);
+        return null;
       }
     },
 
@@ -75,44 +100,67 @@ export const useFinanceStore = create((set, get) => {
     },
 
     // 1. BILLING ACTIONS
-    upsertBilling: async (dateStr, totalBills, cashAmount, gpayAmount, note, user) => {
-      const grandTotal = cashAmount + gpayAmount;
+    upsertBilling: async (payloadOrDate, ...rest) => {
+      let payload;
+      let user;
+      if (typeof payloadOrDate === 'object' && payloadOrDate !== null) {
+        payload = payloadOrDate;
+        user = rest[0];
+      } else {
+        const [totalBills, cashAmount, gpayAmount, note, u] = rest;
+        payload = {
+          date: payloadOrDate,
+          total_bills: totalBills,
+          grand_total: Number(cashAmount || 0) + Number(gpayAmount || 0),
+          gpay_amount: gpayAmount,
+          note,
+        };
+        user = u;
+      }
+
+      const dateStr = payload.date;
       const existingBilling = get().billing;
       const existing = existingBilling.find(b => b.date === dateStr);
-      
+
       try {
+        let response;
         if (existing) {
-          await client.patch(`billing/${dateStr}/`, {
-            total_bills: totalBills,
-            cash_amount: cashAmount,
-            gpay_amount: gpayAmount,
-            note
-          });
+          const patchPayload = { ...payload };
+          delete patchPayload.date;
+          response = await client.patch(`billing/${dateStr}/`, patchPayload);
         } else {
-          await client.post('billing/', {
-            date: dateStr,
-            total_bills: totalBills,
-            cash_amount: cashAmount,
-            gpay_amount: gpayAmount,
-            note
-          });
+          response = await client.post('billing/', payload);
         }
 
         // Audit Log
-        const auditMsg = `${existing ? 'Updated' : 'Created'} billing entry for ${dateStr} (Total: ₹${grandTotal})`;
+        const auditMsg = `${existing ? 'Updated' : 'Created'} billing entry for ${dateStr} (Total: ₹${payload.grand_total})`;
         get().logAudit(user, auditMsg, 'DailyBilling', dateStr);
 
         // Reload data
-        await get().fetchBilling();
-        await get().fetchLedger();
+        await Promise.all([
+          get().fetchBilling(),
+          get().fetchBillingAuditLogs(),
+          user?.role === 'OWNER' ? get().fetchLedger() : Promise.resolve(),
+        ]);
         get().setToast({ type: 'success', message: `Billing saved for ${dateStr}` });
+        return response.data;
       } catch (err) {
         console.error('Failed to save billing:', err);
         let errorMsg = `Failed to save billing for ${dateStr}`;
         if (err.response && err.response.data) {
-          errorMsg = err.response.data.detail || JSON.stringify(err.response.data);
+          const d = err.response.data;
+          if (typeof d === 'string') errorMsg = d;
+          else if (d.detail) errorMsg = d.detail;
+          else {
+            const firstKey = Object.keys(d)[0];
+            if (firstKey) {
+              const val = d[firstKey];
+              errorMsg = Array.isArray(val) ? val[0] : String(val);
+            }
+          }
         }
         get().setToast({ type: 'error', message: errorMsg });
+        return null;
       }
     },
 
@@ -122,8 +170,11 @@ export const useFinanceStore = create((set, get) => {
         get().logAudit(user, `Deleted billing entry for ${dateStr}`, 'DailyBilling', dateStr);
 
         // Reload data
-        await get().fetchBilling();
-        await get().fetchLedger();
+        await Promise.all([
+          get().fetchBilling(),
+          get().fetchBillingAuditLogs(),
+          user?.role === 'OWNER' ? get().fetchLedger() : Promise.resolve(),
+        ]);
         get().setToast({ type: 'warning', message: `Billing deleted for ${dateStr}` });
       } catch (err) {
         console.error('Failed to delete billing:', err);

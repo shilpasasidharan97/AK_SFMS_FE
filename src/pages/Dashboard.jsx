@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuthStore } from '../store/authStore';
 import { useFinanceStore } from '../store/financeStore';
 import { useNotesStore } from '../store/notesStore';
@@ -24,15 +24,31 @@ export const Dashboard = () => {
   const logoPath = appConfig.LOGO_PATH || '/logo.jpg';
   const appSuiteTitle = appConfig.APP_SUITE_TITLE || 'Shop Financial Management Suite';
   const appName = appConfig.APP_NAME || 'SFMS';
-  const { billing, purchases, expenses, ledger, categories, upsertBilling, addExpense } = useFinanceStore();
+  const { billing, purchases, expenses, ledger, categories, upsertBilling, fetchBillingDaySummary, addExpense } = useFinanceStore();
   const { notes } = useNotesStore();
   const navigate = useNavigate();
 
+  const todayStr = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
+
   // Cashier billing form state
+  const [openingBalance, setOpeningBalance] = useState('');
   const [totalBills, setTotalBills] = useState('');
-  const [cashAmount, setCashAmount] = useState('');
+  const [grandTotal, setGrandTotal] = useState('');
   const [gpayAmount, setGpayAmount] = useState('');
+  const [after12amCash, setAfter12amCash] = useState('');
   const [billNote, setBillNote] = useState('');
+  const [staffDaySummary, setStaffDaySummary] = useState(null);
+
+  useEffect(() => {
+    if (currentUser?.role === 'STAFF') {
+      fetchBillingDaySummary(todayStr).then(data => {
+        if (data) setStaffDaySummary(data);
+      });
+    }
+  }, [currentUser, todayStr, fetchBillingDaySummary]);
 
   // Manager quick expense state
   const [showQuickExpense, setShowQuickExpense] = useState(false);
@@ -56,23 +72,38 @@ export const Dashboard = () => {
     expPaidTo.trim()
   );
 
+  const todayBilling = billing.find(b => b.date === todayStr);
+  const staffLiveCredit = Number(staffDaySummary?.credit_amount ?? todayBilling?.credit_amount ?? 0);
+  const staffLiveDue = Number(staffDaySummary?.due_collection ?? todayBilling?.due_collection ?? 0);
+  const staffLiveDueCash = Number(staffDaySummary?.due_collection_cash ?? todayBilling?.due_collection_cash ?? 0);
+  const staffLiveExpenses = Number(staffDaySummary?.expenses_total ?? todayBilling?.expenses_total ?? 0);
+  const staffCalcCash = Number(grandTotal || 0) - Number(gpayAmount || 0) - staffLiveCredit;
+  const staffCashNegative = String(grandTotal).trim() !== '' && staffCalcCash < 0;
+  const staffClosingCash =
+    Number(openingBalance || 0) +
+    Math.max(0, staffCalcCash) +
+    staffLiveDueCash +
+    Number(after12amCash || 0) -
+    staffLiveExpenses;
+
   const isCashierFormValid = Boolean(
+    String(openingBalance).trim() !== '' &&
+    Number(openingBalance) >= 0 &&
     String(totalBills).trim() !== '' &&
     Number(totalBills) >= 0 &&
-    String(cashAmount).trim() !== '' &&
-    Number(cashAmount) >= 0 &&
+    String(grandTotal).trim() !== '' &&
+    Number(grandTotal) >= 0 &&
     String(gpayAmount).trim() !== '' &&
-    Number(gpayAmount) >= 0
+    Number(gpayAmount) >= 0 &&
+    String(after12amCash).trim() !== '' &&
+    Number(after12amCash) >= 0 &&
+    !staffCashNegative
   );
 
   if (!currentUser) return null;
   const role = currentUser.role;
 
-  // Dates
-  const todayStr = new Date().toISOString().split('T')[0];
-
   // Helper to find financial parameters for today
-  const todayBilling = billing.find(b => b.date === todayStr);
   const billingTotal = todayBilling ? Number(todayBilling.grand_total || 0) : 0;
   const billsCount = todayBilling ? todayBilling.total_bills : 0;
 
@@ -112,21 +143,29 @@ export const Dashboard = () => {
   const pinnedNotes = notes.filter(n => n.is_pinned);
 
   // Submit cashier sales log
-  const handleCashierSubmit = (e) => {
+  const handleCashierSubmit = async (e) => {
     e.preventDefault();
-    upsertBilling(
-      todayStr,
-      Number(totalBills),
-      Number(cashAmount),
-      Number(gpayAmount),
-      billNote,
+    if (!isCashierFormValid) return;
+    const res = await upsertBilling(
+      {
+        date: todayStr,
+        opening_balance: Number(openingBalance).toFixed(2),
+        total_bills: Number(totalBills),
+        grand_total: Number(grandTotal).toFixed(2),
+        gpay_amount: Number(gpayAmount).toFixed(2),
+        after_12am_cash_sale: Number(after12amCash).toFixed(2),
+        note: billNote.trim(),
+      },
       currentUser
     );
-    // Clear cashier form
-    setTotalBills('');
-    setCashAmount('');
-    setGpayAmount('');
-    setBillNote('');
+    if (res) {
+      setOpeningBalance('');
+      setTotalBills('');
+      setGrandTotal('');
+      setGpayAmount('');
+      setAfter12amCash('');
+      setBillNote('');
+    }
   };
 
   // Submit manager quick expense
@@ -507,6 +546,7 @@ export const Dashboard = () => {
           </h3>
 
           <form onSubmit={handleCashierSubmit} className="space-y-4">
+            {/* 1. Date & No. of Bills */}
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Date</label>
@@ -518,11 +558,12 @@ export const Dashboard = () => {
                 />
               </div>
               <div>
-                <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Total Number of Bills</label>
+                <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">No. of Bills *</label>
                 <input 
                   type="number" 
                   required
                   min="0"
+                  step="1"
                   value={totalBills}
                   onChange={(e) => setTotalBills(e.target.value)}
                   placeholder={todayBilling ? String(todayBilling.total_bills) : "25"}
@@ -531,40 +572,97 @@ export const Dashboard = () => {
               </div>
             </div>
 
+            {/* 2. Total Sale Amount & GPay Amount */}
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Cash Amount (₹)</label>
+                <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Total Sale Amount (₹) *</label>
                 <input 
                   type="number" 
                   required
                   min="0"
-                  value={cashAmount}
-                  onChange={(e) => setCashAmount(e.target.value)}
-                  placeholder={todayBilling ? String(todayBilling.cash_amount) : "3500"}
+                  step="0.01"
+                  value={grandTotal}
+                  onChange={(e) => setGrandTotal(e.target.value)}
+                  placeholder={todayBilling ? String(todayBilling.grand_total) : "10000"}
+                  className={`w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 ${staffCashNegative ? 'border border-rose-500/60' : ''}`}
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">GPay / UPI Amount (₹) *</label>
+                <input 
+                  type="number" 
+                  required
+                  min="0"
+                  step="0.01"
+                  value={gpayAmount}
+                  onChange={(e) => setGpayAmount(e.target.value)}
+                  placeholder={todayBilling ? String(todayBilling.gpay_amount) : "4500"}
+                  className={`w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 ${staffCashNegative ? 'border border-rose-500/60' : ''}`}
+                />
+              </div>
+            </div>
+
+            {/* 3. Opening Balance & After 12 AM Cash Sale */}
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Opening Balance (₹) *</label>
+                <input 
+                  type="number" 
+                  required
+                  min="0"
+                  step="0.01"
+                  value={openingBalance}
+                  onChange={(e) => setOpeningBalance(e.target.value)}
+                  placeholder={todayBilling ? String(todayBilling.opening_balance) : "2000"}
                   className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5"
                 />
               </div>
               <div>
-                <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">GPay / UPI Amount (₹)</label>
+                <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">After 12 AM Cash Sale (₹) *</label>
                 <input 
                   type="number" 
                   required
                   min="0"
-                  value={gpayAmount}
-                  onChange={(e) => setGpayAmount(e.target.value)}
-                  placeholder={todayBilling ? String(todayBilling.gpay_amount) : "4500"}
+                  step="0.01"
+                  value={after12amCash}
+                  onChange={(e) => setAfter12amCash(e.target.value)}
+                  placeholder={todayBilling ? String(todayBilling.after_12am_cash_sale) : "0"}
                   className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5"
                 />
               </div>
             </div>
 
-            <div>
-              <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Grand Total (₹)</label>
-              <div className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 opacity-60 flex items-center font-bold text-white">
-                ₹{(Number(cashAmount || 0) + Number(gpayAmount || 0)).toLocaleString()}
+            {/* 4. Auto-Generated Read-Only Amounts */}
+            <div className="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-slate-900/60 border border-white/10 text-xs">
+              <div>
+                <span className="block text-[9px] uppercase font-bold text-emerald-300">Cash Amount (Calculated)</span>
+                <span className={`font-bold ${staffCashNegative ? 'text-rose-400' : 'text-emerald-400'}`}>
+                  ₹{staffCalcCash.toLocaleString()}
+                </span>
               </div>
-              <span className="text-[9px] text-gray-500 mt-1 block">Summed automatically</span>
+              <div>
+                <span className="block text-[9px] uppercase font-bold text-amber-300">Credit Amount (RO)</span>
+                <span className="font-bold text-amber-400">₹{staffLiveCredit.toLocaleString()}</span>
+              </div>
+              <div>
+                <span className="block text-[9px] uppercase font-bold text-emerald-300">Due Collection (RO)</span>
+                <span className="font-bold text-emerald-400">₹{staffLiveDue.toLocaleString()}</span>
+              </div>
+              <div>
+                <span className="block text-[9px] uppercase font-bold text-rose-300">Expenses (RO)</span>
+                <span className="font-bold text-rose-400">₹{staffLiveExpenses.toLocaleString()}</span>
+              </div>
+              <div className="col-span-2 pt-2 border-t border-dark-border flex items-center justify-between">
+                <span className="text-[10px] uppercase font-bold text-gray-300">Expected Closing Cash</span>
+                <span className="font-bold text-brand-primary text-sm">₹{staffClosingCash.toLocaleString()}</span>
+              </div>
             </div>
+
+            {staffCashNegative && (
+              <p className="text-[11px] text-rose-400">
+                Total Sale Amount cannot be less than GPay Amount + Credit Amount.
+              </p>
+            )}
 
             <div>
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Note (Optional)</label>

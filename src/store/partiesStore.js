@@ -262,6 +262,7 @@ export const usePartiesStore = create((set, get) => ({
         get().fetchCustomers(),
         get().fetchCustomerSales(),
         get().fetchCustomerPayments(),
+        financeStore.fetchBilling(),
         user?.role === 'OWNER' ? financeStore.fetchLedger() : Promise.resolve(),
       ]);
 
@@ -293,6 +294,7 @@ export const usePartiesStore = create((set, get) => ({
         get().fetchCustomers(),
         get().fetchCustomerSales(),
         get().fetchCustomerPayments(),
+        financeStore.fetchBilling(),
         user?.role === 'OWNER' ? financeStore.fetchLedger() : Promise.resolve(),
       ]);
 
@@ -320,6 +322,7 @@ export const usePartiesStore = create((set, get) => ({
         get().fetchCustomers(),
         get().fetchCustomerSales(),
         get().fetchCustomerPayments(),
+        financeStore.fetchBilling(),
         user?.role === 'OWNER' ? financeStore.fetchLedger() : Promise.resolve(),
       ]);
 
@@ -351,6 +354,7 @@ export const usePartiesStore = create((set, get) => ({
         get().fetchCustomers(),
         get().fetchCustomerSales(),
         get().fetchCustomerPayments(),
+        financeStore.fetchBilling(),
         user?.role === 'OWNER' ? financeStore.fetchLedger() : Promise.resolve(),
       ]);
 
