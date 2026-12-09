@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
+import { appConfig } from '../utils/appConfig';
 import { Eye, EyeOff, ShieldAlert, KeyRound, User, ShieldCheck } from 'lucide-react';
 
 export const Login = () => {
@@ -11,10 +12,9 @@ export const Login = () => {
   const [rememberMe, setRememberMe] = useState(false);
   const navigate = useNavigate();
 
-  const appConfig = window.APP_CONFIG || {};
-  const logoPath = appConfig.LOGO_PATH || '/favicon.png';
-  const appName = appConfig.APP_NAME || 'AK';
-  const appSuiteTitle = appConfig.APP_SUITE_TITLE || 'AK Expense Management';
+  const logoPath = appConfig.LOGO_PATH;
+  const appName = appConfig.APP_NAME;
+  const appSuiteTitle = appConfig.APP_SUITE_TITLE;
 
   useEffect(() => {
     document.title = `Sign In | ${appName}`;

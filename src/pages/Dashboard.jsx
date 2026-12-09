@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useAuthStore } from '../store/authStore';
 import { useFinanceStore } from '../store/financeStore';
 import { StatCard } from '../components/StatCard';
+import { appConfig } from '../utils/appConfig';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts';
 import { 
   Wallet, 
@@ -18,10 +19,9 @@ import { useNavigate } from 'react-router-dom';
 
 export const Dashboard = () => {
   const currentUser = useAuthStore(state => state.currentUser);
-  const appConfig = window.APP_CONFIG || {};
-  const logoPath = appConfig.LOGO_PATH || '/favicon.png';
-  const appSuiteTitle = appConfig.APP_SUITE_TITLE || 'AK Expense Management';
-  const appName = appConfig.APP_NAME || 'AK';
+  const logoPath = appConfig.LOGO_PATH;
+  const appSuiteTitle = appConfig.APP_SUITE_TITLE;
+  const appName = appConfig.APP_NAME;
   const {
     billing,
     categories,

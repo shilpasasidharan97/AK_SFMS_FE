@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
+import { appConfig } from '../utils/appConfig';
 import { 
   LayoutDashboard, 
   ReceiptIndianRupee, 
@@ -34,10 +35,9 @@ export const Sidebar = ({ isOpen = false, onClose = () => {} }) => {
   if (!currentUser) return null;
   const role = currentUser.role;
 
-  const appConfig = window.APP_CONFIG || {};
-  const appName = appConfig.APP_NAME || 'AK';
-  const appVersion = appConfig.APP_VERSION || 'v1.0';
-  const logoPath = appConfig.LOGO_PATH || '/favicon.png';
+  const appName = appConfig.APP_NAME;
+  const appVersion = appConfig.APP_VERSION;
+  const logoPath = appConfig.LOGO_PATH;
 
   // Define sidebar items with roles allowed
   const navigationItems = [

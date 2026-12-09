@@ -6,6 +6,7 @@ import { useFinanceStore } from '../store/financeStore';
 import { Bell, LogOut, KeyRound, ShieldAlert, BadgeCheck, Menu } from 'lucide-react';
 import { EntryFormModal } from './EntryFormModal';
 import { getTodayLocalStr } from '../utils/dateUtils';
+import { appConfig } from '../utils/appConfig';
 
 export const Topbar = ({ onMenuClick }) => {
   const { currentUser, logout, changePassword } = useAuthStore();
@@ -22,7 +23,7 @@ export const Topbar = ({ onMenuClick }) => {
   const [pwdError, setPwdError] = useState('');
   const [isSavingPwd, setIsSavingPwd] = useState(false);
 
-  const appName = window.APP_CONFIG?.APP_NAME || 'AK';
+  const appName = appConfig.APP_NAME;
 
   const getPageTitle = (path) => {
     switch (path) {

@@ -5,9 +5,11 @@ import { DataTable } from '../components/DataTable';
 import { EntryFormModal } from '../components/EntryFormModal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { getTodayLocalStr } from '../utils/dateUtils';
+import { appConfig } from '../utils/appConfig';
 import { Plus, Trash2, FileText, Image as ImageIcon, Wallet, Calendar, TrendingDown, Layers } from 'lucide-react';
 
-const MAX_RECEIPT_BYTES = 5 * 1024 * 1024;
+const MAX_RECEIPT_MB = appConfig.MAX_RECEIPT_UPLOAD_MB;
+const MAX_RECEIPT_BYTES = MAX_RECEIPT_MB * 1024 * 1024;
 
 const formatCurrency = (val) =>
   `₹${Number(val || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -106,7 +108,7 @@ export const Expenses = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > MAX_RECEIPT_BYTES) {
-      setToast({ type: 'error', message: 'Receipt file size must be 5 MB or less.' });
+      setToast({ type: 'error', message: `Receipt file size must be ${MAX_RECEIPT_MB} MB or less.` });
       e.target.value = '';
       return;
     }

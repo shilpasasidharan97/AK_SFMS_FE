@@ -1,14 +1,14 @@
 import { useEffect } from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import AppRouter from './routes/AppRouter';
+import { appConfig } from './utils/appConfig';
 
 function App() {
-  // Sync browser tab favicon and default title from runtime APP_CONFIG
+  // Sync browser tab favicon and default title from .env / runtime APP_CONFIG
   useEffect(() => {
-    const cfg = window.APP_CONFIG || {};
-    const appName = cfg.APP_NAME || 'AK';
-    const suiteTitle = cfg.APP_SUITE_TITLE || 'AK Expense Management';
-    const faviconPath = cfg.FAVICON_PATH || cfg.LOGO_PATH || '/favicon.png';
+    const appName = appConfig.APP_NAME;
+    const suiteTitle = appConfig.APP_SUITE_TITLE;
+    const faviconPath = appConfig.FAVICON_PATH;
 
     document.title = `${appName} — ${suiteTitle.replace(new RegExp(`^${appName}\\s*`, 'i'), '') || 'Expense Management'}`;
 

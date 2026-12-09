@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useFinanceStore } from '../store/financeStore';
 import { StatCard } from '../components/StatCard';
 import { getTodayLocalStr, getCurrentMonthLocalStr } from '../utils/dateUtils';
+import { appConfig } from '../utils/appConfig';
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend, PieChart, Pie, Cell } from 'recharts';
 import { Calendar, BarChart3, TrendingUp, Wallet, FileText, FileSpreadsheet } from 'lucide-react';
 
@@ -57,8 +58,7 @@ export const Reports = () => {
       return;
     }
 
-    const appConfig = window.APP_CONFIG || {};
-    const suiteTitle = appConfig.APP_SUITE_TITLE || 'AK Expense Management';
+    const suiteTitle = appConfig.APP_SUITE_TITLE;
 
     let subtitle;
     let summaryRows;

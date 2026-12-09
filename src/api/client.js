@@ -1,8 +1,9 @@
 import axios from 'axios';
 import { authStorage } from '../utils/authStorage';
+import { appConfig } from '../utils/appConfig';
 
 const getApiBaseUrl = () => {
-  return window.APP_CONFIG?.API_BASE_URL || 'http://localhost:8000/api/v1/';
+  return window.APP_CONFIG?.API_BASE_URL || appConfig.API_BASE_URL;
 };
 
 const client = axios.create({
