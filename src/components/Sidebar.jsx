@@ -35,9 +35,9 @@ export const Sidebar = ({ isOpen = false, onClose = () => {} }) => {
   const role = currentUser.role;
 
   const appConfig = window.APP_CONFIG || {};
-  const appName = appConfig.APP_NAME || 'SFMS';
+  const appName = appConfig.APP_NAME || 'AK';
   const appVersion = appConfig.APP_VERSION || 'v1.0';
-  const logoPath = appConfig.LOGO_PATH || '/logo.jpg';
+  const logoPath = appConfig.LOGO_PATH || '/favicon.png';
 
   // Define sidebar items with roles allowed
   const navigationItems = [
@@ -101,7 +101,7 @@ export const Sidebar = ({ isOpen = false, onClose = () => {} }) => {
               />
               <div className="min-w-0">
                 <h1 className="text-lg font-bold font-heading text-white tracking-tight leading-none group-hover:text-brand-primary transition-colors truncate">{appName}</h1>
-                <span className="text-[10px] text-gray-400">Financial Suite {appVersion}</span>
+                <span className="text-[10px] text-gray-400">Expense Suite {appVersion}</span>
               </div>
             </div>
             <button

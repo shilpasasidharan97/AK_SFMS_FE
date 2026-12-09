@@ -58,7 +58,7 @@ export const Reports = () => {
     }
 
     const appConfig = window.APP_CONFIG || {};
-    const suiteTitle = appConfig.APP_SUITE_TITLE || 'Shop Financial Management Suite';
+    const suiteTitle = appConfig.APP_SUITE_TITLE || 'AK Expense Management';
 
     let subtitle;
     let summaryRows;
@@ -160,25 +160,22 @@ export const Reports = () => {
         <div className="grid grid-cols-3 sm:flex w-full sm:w-auto bg-glass border border-dark-border p-1 rounded-2xl gap-1">
           <button
             onClick={() => setActiveTab('daily')}
-            className={`px-2 sm:px-4 py-2 rounded-xl text-xs font-semibold font-heading whitespace-nowrap transition-colors ${
-              activeTab === 'daily' ? 'bg-brand-primary text-white' : 'text-gray-400 hover:text-gray-200'
-            }`}
+            className={`px-2 sm:px-4 py-2 rounded-xl text-xs font-semibold font-heading whitespace-nowrap transition-colors ${activeTab === 'daily' ? 'bg-brand-primary text-white' : 'text-gray-400 hover:text-gray-200'
+              }`}
           >
             Daily Summary
           </button>
           <button
             onClick={() => setActiveTab('weekly')}
-            className={`px-2 sm:px-4 py-2 rounded-xl text-xs font-semibold font-heading whitespace-nowrap transition-colors ${
-              activeTab === 'weekly' ? 'bg-brand-primary text-white' : 'text-gray-400 hover:text-gray-200'
-            }`}
+            className={`px-2 sm:px-4 py-2 rounded-xl text-xs font-semibold font-heading whitespace-nowrap transition-colors ${activeTab === 'weekly' ? 'bg-brand-primary text-white' : 'text-gray-400 hover:text-gray-200'
+              }`}
           >
             Weekly Charts
           </button>
           <button
             onClick={() => setActiveTab('monthly')}
-            className={`px-2 sm:px-4 py-2 rounded-xl text-xs font-semibold font-heading whitespace-nowrap transition-colors ${
-              activeTab === 'monthly' ? 'bg-brand-primary text-white' : 'text-gray-400 hover:text-gray-200'
-            }`}
+            className={`px-2 sm:px-4 py-2 rounded-xl text-xs font-semibold font-heading whitespace-nowrap transition-colors ${activeTab === 'monthly' ? 'bg-brand-primary text-white' : 'text-gray-400 hover:text-gray-200'
+              }`}
           >
             Monthly P&L
           </button>

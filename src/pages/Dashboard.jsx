@@ -19,9 +19,9 @@ import { useNavigate } from 'react-router-dom';
 export const Dashboard = () => {
   const currentUser = useAuthStore(state => state.currentUser);
   const appConfig = window.APP_CONFIG || {};
-  const logoPath = appConfig.LOGO_PATH || '/logo.jpg';
-  const appSuiteTitle = appConfig.APP_SUITE_TITLE || 'Shop Financial Management Suite';
-  const appName = appConfig.APP_NAME || 'SFMS';
+  const logoPath = appConfig.LOGO_PATH || '/favicon.png';
+  const appSuiteTitle = appConfig.APP_SUITE_TITLE || 'AK Expense Management';
+  const appName = appConfig.APP_NAME || 'AK';
   const {
     billing,
     categories,
