@@ -23,11 +23,19 @@ export const Layout = ({ children }) => {
     fetchCustomerSales,
     fetchCustomerPayments,
   } = usePartiesStore();
-  const { loadUsers, loadAssignees } = useAuthStore();
+  const { loadUsers, loadAssignees, refreshCurrentUser } = useAuthStore();
+  const userId = currentUser?.id;
+  const userRole = currentUser?.role;
 
   useEffect(() => {
-    if (currentUser) {
-      const role = currentUser.role;
+    if (userId) {
+      refreshCurrentUser();
+    }
+  }, [userId, refreshCurrentUser]);
+
+  useEffect(() => {
+    if (userId && userRole) {
+      const role = userRole;
 
       // Common fetches for authenticated operational roles (Owner, Manager, Staff)
       if (role !== 'DEFAULT') {
@@ -59,7 +67,30 @@ export const Layout = ({ children }) => {
         loadUsers();
       }
     }
-  }, [currentUser]);
+  }, [
+    userId,
+    userRole,
+    fetchCategories,
+    fetchBilling,
+    fetchDesignations,
+    fetchStaff,
+    fetchAdvances,
+    fetchAttendance,
+    fetchSalaries,
+    fetchPurchases,
+    fetchVendorTypes,
+    fetchVendors,
+    fetchVendorPayments,
+    fetchCustomers,
+    fetchCustomerSales,
+    fetchCustomerPayments,
+    fetchExpenses,
+    fetchNotes,
+    loadAssignees,
+    fetchLedger,
+    fetchAdjustments,
+    loadUsers,
+  ]);
 
   return (
     <div className="min-h-screen bg-dark-bg grid-bg flex">

@@ -1,13 +1,15 @@
 import { useState, useEffect } from 'react';
 import { useAuthStore } from '../store/authStore';
 import { useFinanceStore } from '../store/financeStore';
+import { useStaffStore } from '../store/staffStore';
 import { EntryFormModal } from '../components/EntryFormModal';
 import { UserPlus, Plus, ShieldCheck, Settings as SettingsIcon, Layers, ScrollText, UserCog, Trash2 } from 'lucide-react';
 
 export const Settings = () => {
   const currentUser = useAuthStore(state => state.currentUser);
   const { users, createUser, updateUserStatus } = useAuthStore();
-  const { categories, addCategory, deleteCategory, auditLogs, fetchAuditLogs } = useFinanceStore();
+  const { categories, addCategory, deleteCategory, auditLogs, fetchAuditLogs, setToast } = useFinanceStore();
+  const { designations } = useStaffStore();
 
   const [isUserOpen, setIsUserOpen] = useState(false);
   const [isCatOpen, setIsCatOpen] = useState(false);
@@ -16,8 +18,9 @@ export const Settings = () => {
   const [uName, setUName] = useState('');
   const [uUsername, setUUsername] = useState('');
   const [uEmail, setUEmail] = useState('');
-  const [uRole, setURole] = useState('');
+  const [uDesignation, setUDesignation] = useState('');
   const [uPassword, setUPassword] = useState('');
+  const [isCreatingUser, setIsCreatingUser] = useState(false);
 
   // Category form states
   const [catName, setCatName] = useState('');
@@ -25,6 +28,7 @@ export const Settings = () => {
   const [catAmount, setCatAmount] = useState('');
 
   const isOwner = currentUser?.role === 'OWNER';
+  const activeDesignations = designations.filter(d => d.is_active);
 
   useEffect(() => {
     if (isOwner) {
@@ -100,8 +104,7 @@ export const Settings = () => {
   const isUserFormValid = Boolean(
     uName.trim() &&
     uUsername.trim() &&
-    uEmail.trim() &&
-    uRole
+    uDesignation
   );
 
   const isCategoryFormValid = Boolean(
@@ -109,15 +112,47 @@ export const Settings = () => {
     (!catIsFixed || (String(catAmount).trim() !== '' && Number(catAmount) > 0))
   );
 
-  const handleUserSubmit = (e) => {
+  const handleUserSubmit = async (e) => {
     e.preventDefault();
-    createUser(uName, uUsername, uEmail, uRole, uPassword);
-    setIsUserOpen(false);
-    setUName('');
-    setUUsername('');
-    setUEmail('');
-    setURole('');
-    setUPassword('');
+    if (!isUserFormValid || isCreatingUser) return;
+    setIsCreatingUser(true);
+    const res = await createUser({
+      name: uName,
+      username: uUsername,
+      email: uEmail,
+      designation: uDesignation,
+      password: uPassword,
+    });
+    setIsCreatingUser(false);
+
+    if (res.ok) {
+      await fetchAuditLogs();
+      setToast({
+        type: 'success',
+        message: `Account @${res.data.username} (${res.data.designation_name}) created successfully`,
+      });
+      setIsUserOpen(false);
+      setUName('');
+      setUUsername('');
+      setUEmail('');
+      setUDesignation('');
+      setUPassword('');
+    } else {
+      setToast({ type: 'error', message: res.error || 'Failed to create user account' });
+    }
+  };
+
+  const handleToggleUserStatus = async (userObj) => {
+    const res = await updateUserStatus(userObj.id, !userObj.is_active);
+    if (res.ok) {
+      await fetchAuditLogs();
+      setToast({
+        type: 'success',
+        message: `${!userObj.is_active ? 'Activated' : 'Deactivated'} @${userObj.username}`,
+      });
+    } else {
+      setToast({ type: 'error', message: res.error || 'Failed to update account status' });
+    }
   };
 
   const handleCategorySubmit = async (e) => {
@@ -160,33 +195,48 @@ export const Settings = () => {
             </div>
 
             <div className="space-y-3 max-h-60 overflow-y-auto">
-              {users.map(u => (
-                <div key={u.id} className="p-3.5 bg-white/2 border border-white/5 rounded-2xl flex items-center justify-between">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-xs text-white">{u.name} <span className="text-[10px] text-gray-400 font-normal">(@{u.username || 'no-username'})</span></span>
-                      <span className="text-[9px] uppercase font-bold text-brand-primary bg-brand-primary/10 px-2 py-0.5 rounded-full">{u.role}</span>
+              {users.map(u => {
+                const isTargetOwner = u.role === 'OWNER';
+                const canToggle = u.id !== currentUser.id && (!isTargetOwner || currentUser.is_superuser);
+                return (
+                  <div key={u.id} className="p-3.5 bg-white/2 border border-white/5 rounded-2xl flex items-center justify-between">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-bold text-xs text-white">
+                          {u.name || u.username}{' '}
+                          <span className="text-[10px] text-gray-400 font-normal">(@{u.username || 'no-username'})</span>
+                        </span>
+                        <span className={`text-[9px] uppercase font-bold px-2 py-0.5 rounded-full ${
+                          isTargetOwner
+                            ? 'text-amber-400 bg-amber-500/10'
+                            : 'text-brand-primary bg-brand-primary/10'
+                        }`}>
+                          {u.designation_name || u.role}
+                        </span>
+                      </div>
+                      {u.email && <span className="text-[10px] text-gray-400 block font-sans">{u.email}</span>}
                     </div>
-                    <span className="text-[10px] text-gray-400 block font-sans">{u.email}</span>
+                    
+                    {/* Activate/Deactivate actions */}
+                    {u.id === currentUser.id ? (
+                      <span className="text-[9px] text-brand-success font-bold font-sans uppercase pr-2">Your Account</span>
+                    ) : canToggle ? (
+                      <button 
+                        onClick={() => handleToggleUserStatus(u)}
+                        className={`px-3 py-1 rounded-lg text-[10px] font-bold transition-colors ${
+                          u.is_active 
+                            ? 'bg-rose-500/10 border border-brand-danger/25 text-rose-400 hover:bg-rose-500/15' 
+                            : 'bg-emerald-500/10 border border-brand-success/25 text-emerald-400 hover:bg-emerald-500/15'
+                        }`}
+                      >
+                        {u.is_active ? 'Deactivate' : 'Activate'}
+                      </button>
+                    ) : (
+                      <span className="text-[9px] text-gray-500 font-semibold uppercase pr-2">Super Admin Managed</span>
+                    )}
                   </div>
-                  
-                  {/* Activate/Deactivate actions */}
-                  {u.id !== currentUser.id ? (
-                    <button 
-                      onClick={() => updateUserStatus(u.id, !u.is_active)}
-                      className={`px-3 py-1 rounded-lg text-[10px] font-bold transition-colors ${
-                        u.is_active 
-                          ? 'bg-rose-500/10 border border-brand-danger/25 text-rose-400 hover:bg-rose-500/15' 
-                          : 'bg-emerald-500/10 border border-brand-success/25 text-emerald-400 hover:bg-emerald-500/15'
-                      }`}
-                    >
-                      {u.is_active ? 'Deactivate' : 'Activate'}
-                    </button>
-                  ) : (
-                    <span className="text-[9px] text-brand-success font-bold font-sans uppercase pr-2">Your Account</span>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
@@ -288,63 +338,69 @@ export const Settings = () => {
       >
         <form onSubmit={handleUserSubmit} className="space-y-4">
           <div>
-            <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">First Name</label>
+            <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Full Name *</label>
             <input 
               type="text" 
               required
               value={uName}
               onChange={(e) => setUName(e.target.value)}
-              placeholder="Enter full name"
+              placeholder="e.g. Shilpa Sasidharan"
               className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5"
             />
           </div>
 
           <div>
-            <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Username</label>
+            <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Username *</label>
             <input 
               type="text" 
               required
               value={uUsername}
               onChange={(e) => setUUsername(e.target.value)}
-              placeholder="Enter username"
-              className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 mb-3"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Email Address</label>
-            <input 
-              type="email" 
-              required
-              value={uEmail}
-              onChange={(e) => setUEmail(e.target.value)}
-              placeholder="user@example.com"
+              placeholder="Enter login username"
               className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5"
             />
           </div>
 
           <div>
-            <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Account Role</label>
+            <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Designation (Role) *</label>
             <select 
               required
-              value={uRole}
-              onChange={(e) => setURole(e.target.value)}
+              value={uDesignation}
+              onChange={(e) => setUDesignation(e.target.value)}
               className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 text-white"
             >
-              <option value="" disabled>Select role...</option>
-              <option value="OWNER">Owner / Admin</option>
-              <option value="MANAGER">Manager</option>
-              <option value="STAFF">Staff</option>
+              <option value="" disabled>
+                {activeDesignations.length === 0 ? 'No designations configured' : 'Select designation...'}
+              </option>
+              {activeDesignations.map(d => (
+                <option key={d.id} value={d.id}>
+                  {d.name} ({d.default_role})
+                </option>
+              ))}
             </select>
+            <p className="text-[10px] text-gray-500 mt-1">
+              Access level is assigned automatically from the selected designation. Owners are registered by Super Admin.
+            </p>
           </div>
 
           <div>
-            <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Custom Password</label>
+            <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Email Address (Optional)</label>
+            <input 
+              type="email" 
+              value={uEmail}
+              onChange={(e) => setUEmail(e.target.value)}
+              placeholder="Optional email address"
+              className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Custom Password (Optional)</label>
             <input 
               type="password" 
               value={uPassword}
               onChange={(e) => setUPassword(e.target.value)}
-              placeholder="Leave blank for name1234 default"
+              placeholder="Leave blank for auto-generated password"
               className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 text-white"
             />
           </div>
@@ -352,8 +408,10 @@ export const Settings = () => {
           <div className="p-3.5 bg-brand-primary/10 border border-brand-primary/20 text-brand-primary text-[10px] rounded-xl flex gap-2">
             <ShieldCheck className="w-4.5 h-4.5 shrink-0 mt-0.5" />
             <div>
-              <span className="font-bold block uppercase leading-none mb-1">Password Assignment Policy</span>
-              <span>If you assign a custom password, the user can log in with it immediately. If left blank, it defaults to: <span className="font-bold underline">name in lowercase + 1234</span>.</span>
+              <span className="font-bold block uppercase leading-none mb-1">Auto-Generated Password Policy</span>
+              <span>
+                If left blank, initial password is set to <span className="font-bold underline">first name (lowercase) + 12345</span> (e.g. Shilpa Sasidharan → <span className="font-mono font-bold">shilpa12345</span>). Only an irreversible hash is stored — plain passwords are never saved in the database.
+              </span>
             </div>
           </div>
 
@@ -367,10 +425,10 @@ export const Settings = () => {
             </button>
             <button 
               type="submit"
-              disabled={!isUserFormValid}
+              disabled={!isUserFormValid || isCreatingUser}
               className="px-5 py-2 bg-brand-primary hover:bg-green-600 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-brand-primary text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
             >
-              Log Account Entry
+              {isCreatingUser ? 'Creating...' : 'Create Staff Account'}
             </button>
           </div>
         </form>

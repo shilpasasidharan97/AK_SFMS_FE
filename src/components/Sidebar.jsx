@@ -70,7 +70,7 @@ export const Sidebar = () => {
         >
           <img 
             src={logoPath} 
-            alt="AK Logo" 
+            alt={`${appName} Logo`} 
             className="w-10 h-10 rounded-xl object-cover shadow-lg shadow-green-500/20 border border-white/10 group-hover:scale-105 transition-transform" 
           />
           <div>
@@ -112,7 +112,7 @@ export const Sidebar = () => {
           <div className="overflow-hidden">
             <h4 className="text-sm font-bold text-white truncate leading-none mb-1">{displayName}</h4>
             <span className="text-[10px] text-brand-success bg-brand-success/10 px-2 py-0.5 rounded-full uppercase tracking-wider font-semibold font-sans">
-              {currentUser.role}
+              {currentUser.designation_name || currentUser.role}
             </span>
           </div>
         </div>
