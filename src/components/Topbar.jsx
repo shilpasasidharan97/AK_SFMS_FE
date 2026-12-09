@@ -28,6 +28,7 @@ export const Topbar = () => {
       case '/': return 'Dashboard Overview';
       case '/billing': return 'Daily Sales & Billing';
       case '/purchases': return 'Purchases & Acquisitions';
+      case '/vendors': return 'Vendors & Suppliers';
       case '/expenses': return 'Operational Expenses';
       case '/cashflow': return 'Cash Flow Ledger';
       case '/attendance': return 'Staff Attendance Ledger';
@@ -38,6 +39,7 @@ export const Topbar = () => {
       case '/settings': return 'System Settings';
       default:
         if (path.startsWith('/staff/')) return 'Staff Member Profile';
+        if (path.startsWith('/vendors/')) return 'Vendor Account & Ledger';
         return 'SFMS Suite';
     }
   };

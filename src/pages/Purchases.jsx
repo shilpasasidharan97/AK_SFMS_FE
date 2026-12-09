@@ -1,14 +1,44 @@
-import React, { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { useFinanceStore } from '../store/financeStore';
+import { usePartiesStore } from '../store/partiesStore';
 import { DataTable } from '../components/DataTable';
 import { EntryFormModal } from '../components/EntryFormModal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { Plus, Trash2, Edit, HelpCircle, LayoutGrid, Calendar } from 'lucide-react';
+import { getMinTextError, isValidMinText, getAmountError } from '../utils/validators';
+import { Plus, Trash2, ExternalLink } from 'lucide-react';
+
+const PAID_MODES = [
+  { value: 'CASH', label: 'Cash' },
+  { value: 'GPAY', label: 'GPay' },
+  { value: 'BANK_TRANSFER', label: 'Bank Payout' },
+];
+
+const SHOP_MODES = [
+  { value: 'CASH', label: 'Cash' },
+  { value: 'GPAY', label: 'GPay' },
+  { value: 'BANK_TRANSFER', label: 'Bank Payout' },
+  { value: 'CREDIT', label: 'Credit' },
+];
+
+const MODE_LABELS = {
+  CASH: 'Cash',
+  GPAY: 'GPay',
+  BANK_TRANSFER: 'Bank Payout',
+  CREDIT: 'Credit',
+};
+
+const formatCurrency = (val) =>
+  `₹${Number(val || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export const Purchases = () => {
+  const navigate = useNavigate();
   const currentUser = useAuthStore(state => state.currentUser);
   const { purchases, addPurchase, deletePurchase } = useFinanceStore();
+  const { vendors } = usePartiesStore();
+
+  const todayStr = new Date().toISOString().split('T')[0];
 
   const [isOpen, setIsOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -17,81 +47,142 @@ export const Purchases = () => {
 
   // Form states
   const [purchaseType, setPurchaseType] = useState('Supplier'); // Supplier / Shop
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
-  const [supplierName, setSupplierName] = useState('');
+  const [date, setDate] = useState(todayStr);
+  const [vendorId, setVendorId] = useState('');
   const [purchasedFrom, setPurchasedFrom] = useState('');
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
-  const [paymentMode, setPaymentMode] = useState('GPAY'); // CASH, GPAY, CREDIT
+  const [paymentOption, setPaymentOption] = useState(''); // FULL | PARTIAL | CREDIT (for Supplier)
+  const [partialPaidAmount, setPartialPaidAmount] = useState('');
+  const [paymentMode, setPaymentMode] = useState(''); // CASH | GPAY | BANK_TRANSFER | CREDIT
   const [note, setNote] = useState('');
-
-  const [showAutocompletes, setShowAutocompletes] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const isOwner = currentUser?.role === 'OWNER';
 
-  // Get unique past suppliers for autocomplete suggestions
-  const pastSuppliers = useMemo(() => {
-    const list = purchases
-      .filter(p => p.type === 'Supplier' && p.supplier_name)
-      .map(p => p.supplier_name);
-    return Array.from(new Set(list));
-  }, [purchases]);
+  const activeVendors = useMemo(
+    () => vendors.filter(v => v.is_active).sort((a, b) => (a.name || '').localeCompare(b.name || '')),
+    [vendors]
+  );
 
-  // Autocomplete matching lists
-  const filteredSuggestions = useMemo(() => {
-    if (!supplierName) return [];
-    return pastSuppliers.filter(s => s.toLowerCase().includes(supplierName.toLowerCase()) && s !== supplierName);
-  }, [supplierName, pastSuppliers]);
-
-  // Supplier summaries logic (Owner only)
+  // Supplier / Vendor aggregations (Owner only)
   const supplierSummaries = useMemo(() => {
     const map = {};
-    purchases.filter(p => p.type === 'Supplier').forEach(p => {
-      const name = p.supplier_name;
-      if (!map[name]) {
-        map[name] = { name, total: 0, transactionsCount: 0 };
-      }
-      map[name].total += Number(p.amount || 0);
-      map[name].transactionsCount += 1;
-    });
+    purchases
+      .filter(p => p.type === 'Supplier')
+      .forEach(p => {
+        const key = p.vendor ? `v:${p.vendor}` : `s:${p.supplier_name || 'Unknown'}`;
+        const displayName = p.vendor_name || p.supplier_name || 'Unknown Supplier';
+        if (!map[key]) {
+          map[key] = {
+            key,
+            vendorId: p.vendor || null,
+            name: displayName,
+            total: 0,
+            paid: 0,
+            remaining: 0,
+            transactionsCount: 0,
+          };
+        }
+        map[key].total += Number(p.amount || 0);
+        map[key].paid += Number(p.amount_paid || 0);
+        map[key].remaining += Number(p.remaining_amount || 0);
+        map[key].transactionsCount += 1;
+      });
     return Object.values(map).sort((a, b) => b.total - a.total);
   }, [purchases]);
 
+  const parsedAmount = Number(amount);
+  const parsedPartial = Number(partialPaidAmount);
+  const amountError = getAmountError(amount, { label: 'Purchase amount' });
+  const descriptionError = getMinTextError(description, 2, 'Description');
+  const purchasedFromError = purchaseType === 'Shop' ? getMinTextError(purchasedFrom, 2, 'Purchased from') : '';
+
   const isFormValid = Boolean(
     date &&
+    date <= todayStr &&
     String(amount).trim() !== '' &&
-    Number(amount) > 0 &&
-    (purchaseType === 'Supplier' ? supplierName.trim() : purchasedFrom.trim()) &&
-    description.trim()
+    parsedAmount > 0 &&
+    isValidMinText(description, 2) &&
+    (purchaseType === 'Supplier'
+      ? Boolean(vendorId) &&
+        Boolean(paymentOption) &&
+        (paymentOption === 'CREDIT' ||
+          (paymentOption === 'FULL' && Boolean(paymentMode)) ||
+          (paymentOption === 'PARTIAL' &&
+            String(partialPaidAmount).trim() !== '' &&
+            parsedPartial > 0 &&
+            parsedPartial < parsedAmount &&
+            Boolean(paymentMode)))
+      : isValidMinText(purchasedFrom, 2) && Boolean(paymentMode))
   );
 
   const handleOpenForm = () => {
-    setDate(new Date().toISOString().split('T')[0]);
-    setSupplierName('');
+    setPurchaseType('Supplier');
+    setDate(todayStr);
+    setVendorId('');
     setPurchasedFrom('');
     setDescription('');
     setAmount('');
-    setPaymentMode('GPAY');
+    setPaymentOption('');
+    setPartialPaidAmount('');
+    setPaymentMode('');
     setNote('');
     setIsOpen(true);
   };
 
-  const handleFormSubmit = (e) => {
+  const handleSwitchType = (type) => {
+    setPurchaseType(type);
+    setPaymentOption('');
+    setPartialPaidAmount('');
+    setPaymentMode('');
+  };
+
+  const handleFormSubmit = async (e) => {
     e.preventDefault();
+    if (!isFormValid || isSubmitting) return;
+    setIsSubmitting(true);
 
-    const data = {
-      date,
-      type: purchaseType,
-      supplier_name: purchaseType === 'Supplier' ? supplierName : '',
-      purchased_from: purchaseType === 'Shop' ? purchasedFrom : '',
-      description,
-      amount: Number(amount),
-      payment_mode: paymentMode,
-      note
-    };
+    let data;
+    if (purchaseType === 'Supplier') {
+      const selectedVendor = vendors.find(v => String(v.id) === String(vendorId));
+      const initialPaid =
+        paymentOption === 'FULL'
+          ? parsedAmount
+          : paymentOption === 'PARTIAL'
+          ? parsedPartial
+          : 0;
+      data = {
+        date,
+        type: 'Supplier',
+        vendor: vendorId,
+        supplier_name: selectedVendor?.name || '',
+        purchased_from: '',
+        description: description.trim(),
+        amount: parsedAmount.toFixed(2),
+        payment_mode: paymentOption === 'CREDIT' ? 'CREDIT' : paymentMode,
+        initial_paid_amount: initialPaid.toFixed(2),
+        note: note.trim(),
+      };
+    } else {
+      data = {
+        date,
+        type: 'Shop',
+        vendor: null,
+        supplier_name: '',
+        purchased_from: purchasedFrom.trim(),
+        description: description.trim(),
+        amount: parsedAmount.toFixed(2),
+        payment_mode: paymentMode,
+        note: note.trim(),
+      };
+    }
 
-    addPurchase(data, currentUser);
-    setIsOpen(false);
+    const res = await addPurchase(data, currentUser);
+    setIsSubmitting(false);
+    if (res) {
+      setIsOpen(false);
+    }
   };
 
   const handleDeleteConfirm = () => {
@@ -105,55 +196,95 @@ export const Purchases = () => {
     {
       header: 'Date',
       accessor: 'date',
-      sortable: true
+      sortable: true,
     },
     {
       header: 'Type',
       accessor: 'type',
       sortable: true,
       render: (row) => (
-        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-          row.type === 'Supplier' ? 'bg-green-500/10 text-green-400' : 'bg-amber-500/10 text-amber-400'
-        }`}>
+        <span
+          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+            row.type === 'Supplier' ? 'bg-green-500/10 text-green-400' : 'bg-amber-500/10 text-amber-400'
+          }`}
+        >
           {row.type}
         </span>
-      )
+      ),
     },
     {
       header: 'Vendor / Source',
-      accessor: 'vendor',
+      accessor: 'vendor_name',
       sortable: true,
-      accessorFunc: (row) => row.type === 'Supplier' ? row.supplier_name : row.purchased_from,
-      render: (row) => (
-        <span className="font-semibold text-white">
-          {row.type === 'Supplier' ? row.supplier_name : row.purchased_from}
-        </span>
-      )
+      accessorFunc: (row) =>
+        row.type === 'Supplier' ? row.vendor_name || row.supplier_name : row.purchased_from,
+      render: (row) => {
+        const label = row.type === 'Supplier' ? row.vendor_name || row.supplier_name : row.purchased_from;
+        if (row.vendor) {
+          return (
+            <button
+              type="button"
+              onClick={() => navigate(`/vendors/${row.vendor}`)}
+              className="font-semibold text-brand-primary hover:underline inline-flex items-center gap-1 text-left"
+            >
+              <span>{label}</span>
+              <ExternalLink className="w-3 h-3 opacity-75" />
+            </button>
+          );
+        }
+        return <span className="font-semibold text-white">{label}</span>;
+      },
     },
     {
       header: 'Description',
       accessor: 'description',
-      sortable: false
+      sortable: false,
     },
     {
-      header: 'Payment Mode',
-      accessor: 'payment_mode',
+      header: 'Payment Status',
+      accessor: 'payment_status',
       sortable: true,
-      render: (row) => (
-        <span className={`text-[10px] font-semibold ${
-          row.payment_mode === 'GPAY' ? 'text-blue-400' : 
-          row.payment_mode === 'CASH' ? 'text-emerald-400' : 'text-amber-400'
-        }`}>
-          {row.payment_mode}
-        </span>
-      )
+      render: (row) => {
+        const status = row.payment_status || (row.payment_mode === 'CREDIT' ? 'CREDIT' : 'PAID');
+        return (
+          <div className="flex flex-col gap-0.5">
+            <span
+              className={`inline-block w-fit px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                status === 'PAID'
+                  ? 'bg-emerald-500/15 text-emerald-400'
+                  : status === 'PARTIAL'
+                  ? 'bg-amber-500/15 text-amber-400'
+                  : 'bg-rose-500/15 text-rose-400'
+              }`}
+            >
+              {status}
+            </span>
+            <span className="text-[10px] text-gray-400">
+              {MODE_LABELS[row.payment_mode] || row.payment_mode}
+            </span>
+          </div>
+        );
+      },
     },
     {
       header: 'Amount',
       accessor: 'amount',
       sortable: true,
-      accessorFunc: (row) => row.amount,
-      render: (row) => <span className="font-bold text-white">₹{Number(row.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+      accessorFunc: (row) => Number(row.amount || 0),
+      render: (row) => {
+        const status = row.payment_status;
+        return (
+          <div>
+            <span className="font-bold text-white">{formatCurrency(row.amount)}</span>
+            {status === 'PARTIAL' && (
+              <div className="text-[10px] text-gray-400 mt-0.5">
+                Paid {formatCurrency(row.amount_paid)} · Due{' '}
+                <span className="text-rose-400 font-semibold">{formatCurrency(row.remaining_amount)}</span>
+              </div>
+            )}
+          </div>
+        );
+      },
     },
     {
       header: 'Actions',
@@ -161,7 +292,7 @@ export const Purchases = () => {
       render: (row) => (
         <div>
           {isOwner ? (
-            <button 
+            <button
               onClick={() => {
                 setSelectedId(row.id);
                 setIsDeleteOpen(true);
@@ -175,30 +306,60 @@ export const Purchases = () => {
             <span className="text-[10px] text-gray-500 italic">Locked</span>
           )}
         </div>
-      )
-    }
+      ),
+    },
   ];
 
-  // Supplier columns
+  // Supplier summary columns
   const supplierColumns = [
     {
-      header: 'Supplier Name',
+      header: 'Vendor / Supplier',
       accessor: 'name',
       sortable: true,
-      render: (row) => <span className="font-semibold text-white">{row.name}</span>
+      render: (row) =>
+        row.vendorId ? (
+          <button
+            type="button"
+            onClick={() => navigate(`/vendors/${row.vendorId}`)}
+            className="font-semibold text-brand-primary hover:underline inline-flex items-center gap-1"
+          >
+            <span>{row.name}</span>
+            <ExternalLink className="w-3 h-3 opacity-75" />
+          </button>
+        ) : (
+          <span className="font-semibold text-white">{row.name}</span>
+        ),
     },
     {
-      header: 'No. of Orders',
+      header: 'Orders',
       accessor: 'transactionsCount',
-      sortable: true
+      sortable: true,
     },
     {
-      header: 'Total Spent',
+      header: 'Total Purchased',
       accessor: 'total',
       sortable: true,
       accessorFunc: (row) => row.total,
-      render: (row) => <span className="font-bold text-brand-primary">₹{Number(row.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-    }
+      render: (row) => <span className="font-bold text-white">{formatCurrency(row.total)}</span>,
+    },
+    {
+      header: 'Paid',
+      accessor: 'paid',
+      sortable: true,
+      accessorFunc: (row) => row.paid,
+      render: (row) => <span className="font-semibold text-emerald-400">{formatCurrency(row.paid)}</span>,
+    },
+    {
+      header: 'Purchase Balance',
+      accessor: 'remaining',
+      sortable: true,
+      accessorFunc: (row) => row.remaining,
+      render: (row) => (
+        <span className={`font-bold ${row.remaining > 0 ? 'text-rose-400' : 'text-gray-400'}`}>
+          {formatCurrency(row.remaining)}
+        </span>
+      ),
+    },
   ];
 
   return (
@@ -207,9 +368,11 @@ export const Purchases = () => {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold font-heading text-white">Store Purchases</h1>
-          <p className="text-xs text-gray-400 mt-1">Acquisitions tracker for vendor goods and ad-hoc local items.</p>
+          <p className="text-xs text-gray-400 mt-1">
+            Acquisitions tracker for vendor goods (cash, partial, or credit) and ad-hoc local items.
+          </p>
         </div>
-        <button 
+        <button
           onClick={handleOpenForm}
           className="flex items-center gap-2 bg-brand-primary hover:bg-green-600 text-white px-4 py-2.5 rounded-xl text-xs font-semibold font-heading shadow-lg shadow-green-500/20 transition-all duration-200"
         >
@@ -221,18 +384,22 @@ export const Purchases = () => {
       {/* Tabs */}
       {isOwner && (
         <div className="flex border-b border-dark-border gap-4">
-          <button 
+          <button
             onClick={() => setActiveTab('transactions')}
             className={`pb-2.5 text-xs font-bold font-heading transition-colors border-b-2 px-1 ${
-              activeTab === 'transactions' ? 'border-brand-primary text-brand-primary' : 'border-transparent text-gray-400 hover:text-gray-200'
+              activeTab === 'transactions'
+                ? 'border-brand-primary text-brand-primary'
+                : 'border-transparent text-gray-400 hover:text-gray-200'
             }`}
           >
             All Transactions
           </button>
-          <button 
+          <button
             onClick={() => setActiveTab('summaries')}
             className={`pb-2.5 text-xs font-bold font-heading transition-colors border-b-2 px-1 ${
-              activeTab === 'summaries' ? 'border-brand-primary text-brand-primary' : 'border-transparent text-gray-400 hover:text-gray-200'
+              activeTab === 'summaries'
+                ? 'border-brand-primary text-brand-primary'
+                : 'border-transparent text-gray-400 hover:text-gray-200'
             }`}
           >
             Supplier Aggregations
@@ -242,8 +409,8 @@ export const Purchases = () => {
 
       {/* Content views */}
       {activeTab === 'transactions' ? (
-        <DataTable 
-          columns={columns} 
+        <DataTable
+          columns={columns}
           data={purchases}
           searchKey="description"
           searchPlaceholder="Search descriptions..."
@@ -252,42 +419,40 @@ export const Purchases = () => {
           dateFilterAccessor="date"
         />
       ) : (
-        <DataTable 
-          columns={supplierColumns} 
+        <DataTable
+          columns={supplierColumns}
           data={supplierSummaries}
           searchKey="name"
-          searchPlaceholder="Search supplier name..."
+          searchPlaceholder="Search vendor name..."
           exportFilename="supplier-spend-summary.csv"
         />
       )}
 
       {/* Entry Modal */}
-      <EntryFormModal 
-        isOpen={isOpen}
-        onClose={() => setIsOpen(false)}
-        title="Log Purchase Transaction"
-      >
+      <EntryFormModal isOpen={isOpen} onClose={() => setIsOpen(false)} title="Log Purchase Transaction">
         <form onSubmit={handleFormSubmit} className="space-y-4">
           <div>
-            <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Purchase Type</label>
+            <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
+              Purchase Type
+            </label>
             <div className="grid grid-cols-2 gap-2">
-              <button 
+              <button
                 type="button"
-                onClick={() => setPurchaseType('Supplier')}
+                onClick={() => handleSwitchType('Supplier')}
                 className={`py-2 rounded-xl text-xs font-semibold border transition-all ${
-                  purchaseType === 'Supplier' 
-                    ? 'border-brand-primary bg-brand-primary/10 text-brand-primary' 
+                  purchaseType === 'Supplier'
+                    ? 'border-brand-primary bg-brand-primary/10 text-brand-primary'
                     : 'border-dark-border bg-white/3 text-gray-400'
                 }`}
               >
-                Supplier Delivery
+                Supplier / Vendor Delivery
               </button>
-              <button 
+              <button
                 type="button"
-                onClick={() => setPurchaseType('Shop')}
+                onClick={() => handleSwitchType('Shop')}
                 className={`py-2 rounded-xl text-xs font-semibold border transition-all ${
-                  purchaseType === 'Shop' 
-                    ? 'border-brand-primary bg-brand-primary/10 text-brand-primary' 
+                  purchaseType === 'Shop'
+                    ? 'border-brand-primary bg-brand-primary/10 text-brand-primary'
                     : 'border-dark-border bg-white/3 text-gray-400'
                 }`}
               >
@@ -298,145 +463,251 @@ export const Purchases = () => {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Date</label>
-              <input 
-                type="date" 
+              <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Date *</label>
+              <input
+                type="date"
                 required
+                max={todayStr}
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5"
+                className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 text-white"
               />
             </div>
             <div>
-              <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Amount (₹)</label>
-              <input 
-                type="number" 
+              <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
+                Total Amount (₹) *
+              </label>
+              <input
+                type="number"
                 required
-                min="1"
+                step="0.01"
+                min="0.01"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="2500"
-                className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5"
+                className={`w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 text-white ${amountError ? 'border border-rose-500/60' : ''}`}
               />
+              {amountError && <p className="text-[10px] text-rose-400 mt-1">{amountError}</p>}
             </div>
           </div>
 
-          {/* Supplier Autocomplete Input */}
+          {/* Vendor dropdown (Supplier) or Direct Source text input (Shop) */}
           {purchaseType === 'Supplier' ? (
-            <div className="relative">
-              <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Supplier Name</label>
-              <input 
-                type="text" 
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-[10px] uppercase font-semibold text-gray-400">Vendor *</label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsOpen(false);
+                    navigate('/vendors');
+                  }}
+                  className="text-[10px] font-bold text-brand-primary hover:underline"
+                >
+                  + Manage Vendors
+                </button>
+              </div>
+              <select
                 required
-                value={supplierName}
-                onChange={(e) => {
-                  setSupplierName(e.target.value);
-                  setShowAutocompletes(true);
-                }}
-                onFocus={() => setShowAutocompletes(true)}
-                placeholder="Enter supplier name"
+                value={vendorId}
+                onChange={(e) => setVendorId(e.target.value)}
                 className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 text-white"
-              />
-              
-              {/* Autocomplete suggestion drop list */}
-              {showAutocompletes && filteredSuggestions.length > 0 && (
-                <div className="absolute left-0 right-0 mt-1.5 max-h-32 overflow-y-auto bg-slate-900 border border-white/10 rounded-xl shadow-2xl z-20 p-1 divide-y divide-dark-border">
-                  {filteredSuggestions.map(item => (
-                    <button
-                      key={item}
-                      type="button"
-                      onClick={() => {
-                        setSupplierName(item);
-                        setShowAutocompletes(false);
-                      }}
-                      className="w-full text-left px-3 py-2 text-xs text-gray-300 hover:bg-brand-primary/10 hover:text-brand-primary transition-colors"
-                    >
-                      {item}
-                    </button>
-                  ))}
-                </div>
+              >
+                <option value="" disabled>
+                  Select vendor...
+                </option>
+                {activeVendors.map(v => (
+                  <option key={v.id} value={v.id} className="bg-slate-900 text-white">
+                    {v.name} {v.company_name ? `(${v.company_name})` : ''}
+                  </option>
+                ))}
+              </select>
+              {activeVendors.length === 0 && (
+                <p className="text-[11px] text-amber-400 mt-1">
+                  No active vendors found. Add a vendor from the Vendors page first.
+                </p>
               )}
             </div>
           ) : (
             <div>
-              <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Purchased From (Source)</label>
-              <input 
-                type="text" 
+              <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
+                Purchased From (Source) *
+              </label>
+              <input
+                type="text"
                 required
                 value={purchasedFrom}
                 onChange={(e) => setPurchasedFrom(e.target.value)}
                 placeholder="e.g. Reliance Smart, local market"
-                className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5"
+                className={`w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 text-white ${purchasedFromError ? 'border border-rose-500/60' : ''}`}
               />
+              {purchasedFromError && <p className="text-[10px] text-rose-400 mt-1">{purchasedFromError}</p>}
             </div>
           )}
 
           <div>
-            <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Description</label>
-            <input 
-              type="text" 
+            <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
+              Description *
+            </label>
+            <input
+              type="text"
               required
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="e.g. Bulk grocery packets, lightbulb fittings"
-              className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5"
+              className={`w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 text-white ${descriptionError ? 'border border-rose-500/60' : ''}`}
             />
+            {descriptionError && <p className="text-[10px] text-rose-400 mt-1">{descriptionError}</p>}
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
-            <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5 col-span-3">Payment Mode</label>
-            {['GPAY', 'CASH', 'CREDIT'].map(mode => (
-              <button 
-                key={mode}
-                type="button"
-                onClick={() => setPaymentMode(mode)}
-                className={`py-2 rounded-xl text-xs font-bold transition-all ${
-                  paymentMode === mode 
-                    ? 'bg-brand-primary/20 text-brand-primary border border-brand-primary/30' 
-                    : 'bg-white/3 border border-dark-border text-gray-400'
-                }`}
-              >
-                {mode === 'GPAY' ? 'GPay' : mode === 'CASH' ? 'Cash' : 'Credit'}
-              </button>
-            ))}
-          </div>
+          {/* Payment controls */}
+          {purchaseType === 'Supplier' ? (
+            <>
+              <div>
+                <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
+                  Payment Option *
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { value: 'FULL', label: 'Full Paid' },
+                    { value: 'PARTIAL', label: 'Partial Paid' },
+                    { value: 'CREDIT', label: 'Full Credit' },
+                  ].map(opt => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => {
+                        setPaymentOption(opt.value);
+                        if (opt.value !== 'PARTIAL') setPartialPaidAmount('');
+                        if (opt.value === 'CREDIT') setPaymentMode('');
+                      }}
+                      className={`py-2 rounded-xl text-xs font-bold border transition-all ${
+                        paymentOption === opt.value
+                          ? 'bg-brand-primary/20 text-brand-primary border-brand-primary/35'
+                          : 'bg-white/3 border-dark-border text-gray-400 hover:text-gray-200'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {paymentOption === 'PARTIAL' && (
+                <div>
+                  <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
+                    Amount Paid Now (₹) *
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    step="0.01"
+                    min="0.01"
+                    max={parsedAmount > 0 ? parsedAmount - 0.01 : undefined}
+                    value={partialPaidAmount}
+                    onChange={(e) => setPartialPaidAmount(e.target.value)}
+                    placeholder="Enter partial amount paid now"
+                    className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 text-white"
+                  />
+                  {parsedAmount > 0 && parsedPartial > 0 && parsedPartial < parsedAmount && (
+                    <p className="text-[11px] text-amber-400 mt-1">
+                      Added to vendor credit balance: {formatCurrency(parsedAmount - parsedPartial)}
+                    </p>
+                  )}
+                  {parsedAmount > 0 && parsedPartial >= parsedAmount && (
+                    <p className="text-[11px] text-rose-400 mt-1">
+                      For full payment, choose &quot;Full Paid&quot; instead.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {(paymentOption === 'FULL' || paymentOption === 'PARTIAL') && (
+                <div>
+                  <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
+                    Payment Mode *
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {PAID_MODES.map(mode => (
+                      <button
+                        key={mode.value}
+                        type="button"
+                        onClick={() => setPaymentMode(mode.value)}
+                        className={`py-2 rounded-xl text-xs font-bold border transition-all ${
+                          paymentMode === mode.value
+                            ? 'bg-brand-primary/20 text-brand-primary border-brand-primary/35'
+                            : 'bg-white/3 border-dark-border text-gray-400 hover:text-gray-200'
+                        }`}
+                      >
+                        {mode.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <div>
+              <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">
+                Payment Mode *
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {SHOP_MODES.map(mode => (
+                  <button
+                    key={mode.value}
+                    type="button"
+                    onClick={() => setPaymentMode(mode.value)}
+                    className={`py-2 rounded-xl text-xs font-bold border transition-all ${
+                      paymentMode === mode.value
+                        ? 'bg-brand-primary/20 text-brand-primary border-brand-primary/35'
+                        : 'bg-white/3 border-dark-border text-gray-400 hover:text-gray-200'
+                    }`}
+                  >
+                    {mode.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div>
-            <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5 font-heading">Internal Notes (Optional)</label>
-            <textarea 
+            <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5 font-heading">
+              Internal Notes (Optional)
+            </label>
+            <textarea
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Add order receipts detail, delivery delays, etc."
-              className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 h-16 resize-none"
+              placeholder="Add order receipts detail, invoice number, etc."
+              className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 text-white h-16 resize-none"
             />
           </div>
 
           <div className="flex gap-2 justify-end pt-2 border-t border-dark-border mt-5">
-            <button 
+            <button
               type="button"
               onClick={() => setIsOpen(false)}
               className="px-4 py-2 border border-dark-border text-xs text-gray-400 hover:text-white rounded-xl transition-colors"
             >
               Cancel
             </button>
-            <button 
+            <button
               type="submit"
-              disabled={!isFormValid}
+              disabled={!isFormValid || isSubmitting}
               className="px-5 py-2 bg-brand-primary hover:bg-green-600 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-brand-primary text-white rounded-xl text-xs font-bold font-heading shadow-md transition-colors"
             >
-              Log Outflow
+              {isSubmitting ? 'Saving...' : 'Log Purchase'}
             </button>
           </div>
         </form>
       </EntryFormModal>
 
       {/* Delete Dialog */}
-      <ConfirmDialog 
+      <ConfirmDialog
         isOpen={isDeleteOpen}
         onClose={() => setIsDeleteOpen(false)}
         onConfirm={handleDeleteConfirm}
         title="Delete Purchase Transaction"
-        message="Are you sure you want to delete this purchase entry? This will instantly adjust the cash flow totals for this date."
+        message="Are you sure you want to delete this purchase entry? This will instantly adjust vendor balances and cash flow totals for this date."
       />
     </div>
   );

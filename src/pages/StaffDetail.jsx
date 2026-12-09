@@ -4,6 +4,14 @@ import { useAuthStore } from '../store/authStore';
 import { useStaffStore } from '../store/staffStore';
 import { EntryFormModal } from '../components/EntryFormModal';
 import {
+  sanitizePhoneInput,
+  getPhoneError,
+  isValidPhone,
+  getNameError,
+  isValidName,
+  getAmountError,
+} from '../utils/validators';
+import {
   ArrowLeft,
   CalendarDays,
   BadgeIndianRupee,
@@ -227,18 +235,30 @@ export const StaffDetail = () => {
     );
   }
 
+  const todayStr = getTodayLocalStr();
+  const editNameError = getNameError(editName, 'Full name');
+  const duplicateEditPhone = isValidPhone(editPhone) && staff.some(
+    s => s.phone === editPhone.trim() && String(s.id) !== String(member.id)
+  );
+  const editPhoneError =
+    getPhoneError(editPhone) ||
+    (duplicateEditPhone ? 'Another staff member already uses this phone number.' : '');
+  const editRateError = getAmountError(editHourlyRate, { label: 'Hourly rate' });
+
   const isEditValid = Boolean(
-    editName.trim() &&
-    editPhone.trim() &&
+    isValidName(editName) &&
+    isValidPhone(editPhone) &&
+    !duplicateEditPhone &&
     String(editHourlyRate).trim() !== '' &&
     Number(editHourlyRate) > 0 &&
     editDesignation &&
-    editJoinDate
+    editJoinDate &&
+    editJoinDate <= todayStr
   );
 
   const openEditModal = () => {
     setEditName(member.name || '');
-    setEditPhone(member.phone || '');
+    setEditPhone(sanitizePhoneInput(member.phone || ''));
     setEditDesignation(member.designation || '');
     setEditJoinDate(member.join_date || getTodayLocalStr());
     setEditHourlyRate(String(member.hourly_rate ?? ''));
@@ -807,35 +827,41 @@ export const StaffDetail = () => {
             <input
               type="text"
               required
+              maxLength={150}
               value={editName}
               onChange={(e) => setEditName(e.target.value)}
-              className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5"
+              className={`w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 ${editNameError ? 'border border-rose-500/60' : ''}`}
             />
+            {editNameError && <p className="text-[10px] text-rose-400 mt-1">{editNameError}</p>}
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Phone Number</label>
+              <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Phone Number (10 digits)</label>
               <input
                 type="tel"
+                inputMode="numeric"
                 required
-                maxLength="10"
+                maxLength={10}
                 value={editPhone}
-                onChange={(e) => setEditPhone(e.target.value)}
-                className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5"
+                onChange={(e) => setEditPhone(sanitizePhoneInput(e.target.value))}
+                placeholder="9876543210"
+                className={`w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 ${editPhoneError ? 'border border-rose-500/60' : ''}`}
               />
+              {editPhoneError && <p className="text-[10px] text-rose-400 mt-1">{editPhoneError}</p>}
             </div>
             <div>
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5">Hourly Rate (₹ / hr)</label>
               <input
                 type="number"
                 required
-                min="0"
+                min="0.5"
                 step="0.5"
                 value={editHourlyRate}
                 onChange={(e) => setEditHourlyRate(e.target.value)}
-                className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5"
+                className={`w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 ${editRateError ? 'border border-rose-500/60' : ''}`}
               />
+              {editRateError && <p className="text-[10px] text-rose-400 mt-1">{editRateError}</p>}
             </div>
           </div>
 
@@ -864,6 +890,7 @@ export const StaffDetail = () => {
               <input
                 type="date"
                 required
+                max={todayStr}
                 value={editJoinDate}
                 onChange={(e) => setEditJoinDate(e.target.value)}
                 className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5"

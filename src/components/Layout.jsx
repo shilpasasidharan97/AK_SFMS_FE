@@ -1,9 +1,10 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 import { useFinanceStore } from '../store/financeStore';
 import { useStaffStore } from '../store/staffStore';
 import { useNotesStore } from '../store/notesStore';
+import { usePartiesStore } from '../store/partiesStore';
 import { useAuthStore } from '../store/authStore';
 import { AlertCircle, CheckCircle2, AlertTriangle, Info } from 'lucide-react';
 
@@ -14,6 +15,7 @@ export const Layout = ({ children }) => {
   const { fetchCategories, fetchBilling, fetchPurchases, fetchExpenses, fetchLedger, fetchAdjustments } = useFinanceStore();
   const { fetchDesignations, fetchStaff, fetchAdvances, fetchAttendance, fetchSalaries } = useStaffStore();
   const { fetchNotes } = useNotesStore();
+  const { fetchVendorTypes, fetchVendors, fetchVendorPayments } = usePartiesStore();
   const { loadUsers, loadAssignees } = useAuthStore();
 
   useEffect(() => {
@@ -33,6 +35,9 @@ export const Layout = ({ children }) => {
 
       if (role === 'OWNER' || role === 'MANAGER') {
         fetchPurchases();
+        fetchVendorTypes();
+        fetchVendors();
+        fetchVendorPayments();
         fetchExpenses();
         fetchNotes();
         loadAssignees();

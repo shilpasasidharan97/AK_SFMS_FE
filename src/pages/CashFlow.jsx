@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useAuthStore } from '../store/authStore';
 import { useFinanceStore } from '../store/financeStore';
 import { DataTable } from '../components/DataTable';
@@ -64,7 +64,7 @@ export const CashFlow = () => {
       render: (row) => <span className="text-emerald-400 font-semibold">+₹{Number(row.billing_total || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
     },
     {
-      header: 'Purchases (-)',
+      header: 'Purchases & Vendors (-)',
       accessor: 'purchase_total',
       sortable: true,
       render: (row) => <span className="text-rose-400">-₹{Number(row.purchase_total || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
