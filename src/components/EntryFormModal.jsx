@@ -23,7 +23,7 @@ export const EntryFormModal = ({ isOpen, onClose, title, children, maxWidthClass
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4">
       {/* Backdrop */}
-      <div 
+      <div
         onClick={onClose}
         className="absolute inset-0 bg-black/70 backdrop-blur-sm transition-opacity duration-300"
       ></div>
@@ -33,7 +33,7 @@ export const EntryFormModal = ({ isOpen, onClose, title, children, maxWidthClass
         {/* Header */}
         <div className="flex items-center justify-between gap-2 border-b border-dark-border pb-3 mb-4 sm:mb-5">
           <h3 className="text-sm sm:text-base font-bold font-heading text-white min-w-0 break-words">{title}</h3>
-          <button 
+          <button
             onClick={onClose}
             className="p-1 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 transition-colors shrink-0"
           >
