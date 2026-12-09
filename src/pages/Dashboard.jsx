@@ -65,23 +65,23 @@ export const Dashboard = () => {
 
   const todayExpenses = expenses.filter(e => e.date === todayStr);
   const normalExpenseTotal = todayExpenses
-    .filter(e => e.category !== 'Salaries')
+    .filter(e => (e.category_name || e.category) !== 'Salaries')
     .reduce((sum, e) => sum + Number(e.amount || 0), 0);
 
   const salariesTotal = todayExpenses
-    .filter(e => e.category === 'Salaries')
+    .filter(e => (e.category_name || e.category) === 'Salaries')
     .reduce((sum, e) => sum + Number(e.amount || 0), 0);
 
   const netChange = billingTotal - purchaseTotal - normalExpenseTotal - salariesTotal;
 
-  // Retrieve overall balance from the last ledger record
-  const currentBalance = ledger.length > 0 ? Number(ledger[ledger.length - 1].closing_balance) : 0;
+  // Backend returns ledger ordered by -date (newest first)
+  const currentBalance = ledger.length > 0 ? Number(ledger[0].closing_balance || 0) : 0;
 
-  // Seed chart data for Owner (last 7 days of ledger)
-  const chartData = ledger.slice(-7).map(item => ({
+  // Chart data for Owner (most recent 7 days in chronological order)
+  const chartData = ledger.slice(0, 7).reverse().map(item => ({
     name: item.date.split('-').slice(1).join('/'), // Format MM/DD
-    Revenue: item.billing_total,
-    Expenses: item.expense_total + item.purchase_total + item.salary_total
+    Revenue: Number(item.billing_total || 0),
+    Expenses: Number(item.expense_total || 0) + Number(item.purchase_total || 0) + Number(item.salary_total || 0)
   }));
 
   // Retrieve pinned notes
@@ -235,10 +235,10 @@ export const Dashboard = () => {
               </div>
             </div>
 
-            {/* Quick reminder check */}
+            {/* Live sync indicator */}
             <div className="border-t border-dark-border pt-3 mt-4 text-[10px] text-gray-400 flex items-center gap-2">
               <Clock className="w-3.5 h-3.5 text-brand-success" />
-              <span>Checked audit trail 12 minutes ago</span>
+              <span>Synced with live database ({notes.length} notes)</span>
             </div>
           </div>
         </div>

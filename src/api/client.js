@@ -32,9 +32,11 @@ client.interceptors.response.use(
   },
   async (error) => {
     const originalRequest = error.config;
+    const reqUrl = originalRequest?.url || '';
+    const isAuthEndpoint = reqUrl.includes('auth/login/') || reqUrl.includes('auth/token/refresh/');
 
-    // If error is 401 and not already retrying
-    if (error.response && error.response.status === 401 && !originalRequest._retry) {
+    // If error is 401 on a protected endpoint and not already retrying
+    if (error.response && error.response.status === 401 && !originalRequest._retry && !isAuthEndpoint) {
       originalRequest._retry = true;
       const refreshToken = localStorage.getItem('sfms_refresh_token');
 
@@ -46,8 +48,11 @@ client.interceptors.response.use(
           });
 
           if (response.status === 200) {
-            const { access } = response.data;
+            const { access, refresh } = response.data;
             localStorage.setItem('sfms_access_token', access);
+            if (refresh) {
+              localStorage.setItem('sfms_refresh_token', refresh);
+            }
 
             // Retry the original request
             originalRequest.headers['Authorization'] = `Bearer ${access}`;

@@ -51,7 +51,7 @@ export const Purchases = () => {
       if (!map[name]) {
         map[name] = { name, total: 0, transactionsCount: 0 };
       }
-      map[name].total += p.amount;
+      map[name].total += Number(p.amount || 0);
       map[name].transactionsCount += 1;
     });
     return Object.values(map).sort((a, b) => b.total - a.total);
@@ -326,7 +326,7 @@ export const Purchases = () => {
                   setShowAutocompletes(true);
                 }}
                 onFocus={() => setShowAutocompletes(true)}
-                placeholder="Type supplier (e.g. Sharma Distributors)"
+                placeholder="Enter supplier name"
                 className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 text-white"
               />
               

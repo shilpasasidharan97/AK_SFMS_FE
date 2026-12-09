@@ -14,7 +14,7 @@ export const Layout = ({ children }) => {
   const { fetchCategories, fetchBilling, fetchPurchases, fetchExpenses, fetchLedger, fetchAdjustments } = useFinanceStore();
   const { fetchDesignations, fetchStaff, fetchAdvances, fetchAttendance, fetchSalaries } = useStaffStore();
   const { fetchNotes } = useNotesStore();
-  const { loadUsers } = useAuthStore();
+  const { loadUsers, loadAssignees } = useAuthStore();
 
   useEffect(() => {
     if (currentUser) {
@@ -35,6 +35,7 @@ export const Layout = ({ children }) => {
         fetchPurchases();
         fetchExpenses();
         fetchNotes();
+        loadAssignees();
       }
 
       if (role === 'OWNER') {

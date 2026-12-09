@@ -272,7 +272,7 @@ export const Settings = () => {
               required
               value={uName}
               onChange={(e) => setUName(e.target.value)}
-              placeholder="Rahul"
+              placeholder="Enter full name"
               className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5"
             />
           </div>
@@ -284,7 +284,7 @@ export const Settings = () => {
               required
               value={uUsername}
               onChange={(e) => setUUsername(e.target.value)}
-              placeholder="rahul"
+              placeholder="Enter username"
               className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 mb-3"
             />
           </div>
@@ -296,7 +296,7 @@ export const Settings = () => {
               required
               value={uEmail}
               onChange={(e) => setUEmail(e.target.value)}
-              placeholder="rahul@sfms.com"
+              placeholder="user@example.com"
               className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5"
             />
           </div>
@@ -329,7 +329,7 @@ export const Settings = () => {
             <ShieldCheck className="w-4.5 h-4.5 shrink-0 mt-0.5" />
             <div>
               <span className="font-bold block uppercase leading-none mb-1">Password Assignment Policy</span>
-              <span>If you assign a custom password, the user can log in with it immediately. If left blank, it defaults to: <span className="font-bold underline">first name in lowercase + 1234</span> (e.g. rahul1234).</span>
+              <span>If you assign a custom password, the user can log in with it immediately. If left blank, it defaults to: <span className="font-bold underline">name in lowercase + 1234</span>.</span>
             </div>
           </div>
 

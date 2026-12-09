@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 
 export const Notes = () => {
-  const currentUser = useAuthStore(state => state.currentUser);
+  const { currentUser, assignees } = useAuthStore();
   const { notes, addNote, deleteNote, togglePin, toggleComplete } = useNotesStore();
 
   const [isOpen, setIsOpen] = useState(false);
@@ -24,10 +24,18 @@ export const Notes = () => {
   // Form states
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
-  const [noteDate, setNoteDate] = useState(new Date().toISOString().split('T')[0]);
-  const [assignedTo, setAssignedTo] = useState('Pooja');
+  const [noteDate, setNoteDate] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
+  const [assignedTo, setAssignedTo] = useState('');
   const [isReminder, setIsReminder] = useState(false);
   const [dueDate, setDueDate] = useState('');
+
+  const openNewModal = () => {
+    setAssignedTo(assignees[0]?.name || currentUser?.name || currentUser?.username || '');
+    setIsOpen(true);
+  };
 
   // Separating notes and reminders
   const pinnedNotes = useMemo(() => notes.filter(n => n.is_pinned), [notes]);
@@ -63,7 +71,7 @@ export const Notes = () => {
           <p className="text-xs text-gray-400 mt-1">Calendar notes, pins, and due-date alerts for shop management workflows.</p>
         </div>
         <button 
-          onClick={() => setIsOpen(true)}
+          onClick={openNewModal}
           className="flex items-center gap-2 bg-brand-primary hover:bg-green-600 text-white px-4 py-2.5 rounded-xl text-xs font-semibold font-heading shadow-lg shadow-green-500/20 transition-all duration-200"
         >
           <Plus className="w-4 h-4" />
@@ -318,13 +326,20 @@ export const Notes = () => {
             <div>
               <label className="block text-[10px] uppercase font-semibold text-gray-400 mb-1.5 font-heading">Assignee</label>
               <select 
+                required
                 value={assignedTo}
                 onChange={(e) => setAssignedTo(e.target.value)}
                 className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5 text-white"
               >
-                <option value="Rahul">Rahul (Owner)</option>
-                <option value="Pooja">Pooja (Manager)</option>
-                <option value="Amit">Amit (Cashier)</option>
+                {assignees.length === 0 && !assignedTo && (
+                  <option value="" disabled>No active users found</option>
+                )}
+                {assignedTo && !assignees.some(a => a.name === assignedTo) && (
+                  <option value={assignedTo}>{assignedTo}</option>
+                )}
+                {assignees.map(a => (
+                  <option key={a.id} value={a.name}>{a.name} ({a.role})</option>
+                ))}
               </select>
             </div>
           </div>

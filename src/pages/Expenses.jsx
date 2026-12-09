@@ -35,7 +35,7 @@ export const Expenses = () => {
     let result = [...expenses];
     
     if (selectedCategory !== 'ALL') {
-      result = result.filter(e => e.category === selectedCategory);
+      result = result.filter(e => (e.category_name || e.category) === selectedCategory);
     }
     if (minAmount) {
       result = result.filter(e => e.amount >= Number(minAmount));
@@ -99,18 +99,21 @@ export const Expenses = () => {
     },
     {
       header: 'Category',
-      accessor: 'category',
+      accessor: 'category_name',
       sortable: true,
-      render: (row) => (
-        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-          row.category === 'Rent' ? 'bg-green-600/15 text-green-400' :
-          row.category === 'Electricity' ? 'bg-amber-500/10 text-amber-400' :
-          row.category === 'Salaries' ? 'bg-emerald-500/10 text-emerald-400' :
-          'bg-gray-500/15 text-gray-400'
-        }`}>
-          {row.category}
-        </span>
-      )
+      render: (row) => {
+        const catName = row.category_name || row.category;
+        return (
+          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+            catName === 'Rent' ? 'bg-green-600/15 text-green-400' :
+            catName === 'Electricity' ? 'bg-amber-500/10 text-amber-400' :
+            catName === 'Salaries' ? 'bg-emerald-500/10 text-emerald-400' :
+            'bg-gray-500/15 text-gray-400'
+          }`}>
+            {catName}
+          </span>
+        );
+      }
     },
     {
       header: 'Paid To',

@@ -208,7 +208,7 @@ export const StaffList = () => {
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Rohan Mehta"
+              placeholder="Enter full name"
               className="w-full text-xs bg-glass-input rounded-xl px-3 py-2.5"
             />
           </div>
