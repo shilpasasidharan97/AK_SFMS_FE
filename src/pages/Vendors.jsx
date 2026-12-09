@@ -294,11 +294,10 @@ export const Vendors = () => {
               key={pill.id}
               type="button"
               onClick={() => setFilterMode(pill.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
-                filterMode === pill.id
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${filterMode === pill.id
                   ? 'bg-brand-primary/20 text-brand-primary border border-brand-primary/30'
                   : 'text-gray-400 hover:text-gray-200 hover:bg-white/5 border border-transparent'
-              }`}
+                }`}
             >
               {pill.label}
             </button>
@@ -388,11 +387,10 @@ export const Vendors = () => {
 
                   {/* Payable Due Highlight */}
                   <div
-                    className={`mt-3 rounded-xl px-3 py-2.5 border flex items-center justify-between ${
-                      hasDue
+                    className={`mt-3 rounded-xl px-3 py-2.5 border flex items-center justify-between ${hasDue
                         ? 'bg-rose-500/10 border-rose-500/25'
                         : 'bg-emerald-500/10 border-emerald-500/20'
-                    }`}
+                      }`}
                   >
                     <span className={`text-[10px] uppercase font-bold tracking-wider ${hasDue ? 'text-rose-300' : 'text-emerald-300'}`}>
                       {hasDue ? 'Payable Due' : 'Account Settled'}
@@ -631,11 +629,10 @@ export const Vendors = () => {
                     key={mode.value}
                     type="button"
                     onClick={() => setPayMode(mode.value)}
-                    className={`py-2 px-2 rounded-xl text-xs font-bold transition-all border ${
-                      payMode === mode.value
+                    className={`py-2 px-2 rounded-xl text-xs font-bold transition-all border ${payMode === mode.value
                         ? 'bg-brand-primary/20 text-brand-primary border-brand-primary/35'
                         : 'bg-white/3 border-dark-border text-gray-400 hover:text-gray-200'
-                    }`}
+                      }`}
                   >
                     {mode.label}
                   </button>
@@ -656,11 +653,10 @@ export const Vendors = () => {
                     key={opt.value}
                     type="button"
                     onClick={() => setPayAddToExpense(opt.value)}
-                    className={`py-2 px-2 rounded-xl text-xs font-bold transition-all border ${
-                      payAddToExpense === opt.value
+                    className={`py-2 px-2 rounded-xl text-xs font-bold transition-all border ${payAddToExpense === opt.value
                         ? 'bg-brand-primary/20 text-brand-primary border-brand-primary/35'
                         : 'bg-white/3 border-dark-border text-gray-400 hover:text-gray-200'
-                    }`}
+                      }`}
                   >
                     {opt.label}
                   </button>

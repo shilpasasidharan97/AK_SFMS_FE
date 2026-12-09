@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { useNotesStore } from '../store/notesStore';
@@ -22,9 +22,7 @@ export const Topbar = ({ onMenuClick }) => {
   const [pwdError, setPwdError] = useState('');
   const [isSavingPwd, setIsSavingPwd] = useState(false);
 
-  if (!currentUser) return null;
-
-  const appName = window.APP_CONFIG?.APP_NAME || 'SFMS';
+  const appName = window.APP_CONFIG?.APP_NAME || 'AK';
 
   const getPageTitle = (path) => {
     switch (path) {
@@ -45,9 +43,19 @@ export const Topbar = ({ onMenuClick }) => {
         if (path.startsWith('/staff/')) return 'Staff Member Profile';
         if (path.startsWith('/vendors/')) return 'Vendor Account & Ledger';
         if (path.startsWith('/customers/')) return 'Customer Account & Ledger';
-        return `${appName} Suite`;
+        return `${appName} Expense Management`;
     }
   };
+
+  const pageTitle = getPageTitle(location.pathname);
+
+  useEffect(() => {
+    if (currentUser) {
+      document.title = `${pageTitle} | ${appName}`;
+    }
+  }, [currentUser, pageTitle, appName]);
+
+  if (!currentUser) return null;
 
   const todayStr = getTodayLocalStr();
   const activeReminders = notes.filter(n => n.due_date && !n.is_completed && n.due_date <= todayStr);
@@ -103,7 +111,7 @@ export const Topbar = ({ onMenuClick }) => {
           </button>
         )}
         <h2 className="text-sm sm:text-lg font-bold font-heading text-white tracking-wide truncate">
-          {getPageTitle(location.pathname)}
+          {pageTitle}
         </h2>
       </div>
 

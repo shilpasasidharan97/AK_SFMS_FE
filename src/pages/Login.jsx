@@ -12,9 +12,13 @@ export const Login = () => {
   const navigate = useNavigate();
 
   const appConfig = window.APP_CONFIG || {};
-  const logoPath = appConfig.LOGO_PATH || '/logo.jpg';
-  const appName = appConfig.APP_NAME || 'SFMS';
-  const appSuiteTitle = appConfig.APP_SUITE_TITLE || 'Shop Financial Management Suite';
+  const logoPath = appConfig.LOGO_PATH || '/favicon.png';
+  const appName = appConfig.APP_NAME || 'AK';
+  const appSuiteTitle = appConfig.APP_SUITE_TITLE || 'AK Expense Management';
+
+  useEffect(() => {
+    document.title = `Sign In | ${appName}`;
+  }, [appName]);
 
   useEffect(() => {
     if (currentUser) {
