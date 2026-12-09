@@ -27,6 +27,7 @@ export const Topbar = () => {
     switch (path) {
       case '/': return 'Dashboard Overview';
       case '/billing': return 'Daily Sales & Billing';
+      case '/customers': return 'Customers & Credit Ledger';
       case '/purchases': return 'Purchases & Acquisitions';
       case '/vendors': return 'Vendors & Suppliers';
       case '/expenses': return 'Operational Expenses';
@@ -40,6 +41,7 @@ export const Topbar = () => {
       default:
         if (path.startsWith('/staff/')) return 'Staff Member Profile';
         if (path.startsWith('/vendors/')) return 'Vendor Account & Ledger';
+        if (path.startsWith('/customers/')) return 'Customer Account & Ledger';
         return 'SFMS Suite';
     }
   };
