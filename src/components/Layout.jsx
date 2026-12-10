@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 import { useFinanceStore } from '../store/financeStore';
@@ -6,6 +7,7 @@ import { useStaffStore } from '../store/staffStore';
 import { useNotesStore } from '../store/notesStore';
 import { usePartiesStore } from '../store/partiesStore';
 import { useAuthStore } from '../store/authStore';
+import { useNotificationStore } from '../store/notificationStore';
 import { AlertCircle, CheckCircle2, AlertTriangle, Info } from 'lucide-react';
 
 export const Layout = ({ children }) => {
@@ -13,7 +15,16 @@ export const Layout = ({ children }) => {
   const toast = useFinanceStore(state => state.toast);
   const currentUser = useAuthStore(state => state.currentUser);
 
-  const { fetchCategories, fetchBilling, fetchPurchases, fetchExpenses, fetchLedger, fetchAdjustments } = useFinanceStore();
+  const location = useLocation();
+  const {
+    fetchCategories,
+    fetchBilling,
+    fetchPurchases,
+    fetchExpenses,
+    fetchLedger,
+    fetchAdjustments,
+    fetchDashboardSummary,
+  } = useFinanceStore();
   const { fetchDesignations, fetchStaff, fetchAdvances, fetchAttendance, fetchSalaries } = useStaffStore();
   const { fetchNotes } = useNotesStore();
   const {
@@ -25,6 +36,7 @@ export const Layout = ({ children }) => {
     fetchCustomerPayments,
   } = usePartiesStore();
   const { loadUsers, loadAssignees, refreshCurrentUser } = useAuthStore();
+  const fetchUnreadCount = useNotificationStore((state) => state.fetchUnreadCount);
   const userId = currentUser?.id;
   const userRole = currentUser?.role;
 
@@ -90,6 +102,114 @@ export const Layout = ({ children }) => {
     loadAssignees,
     fetchLedger,
     fetchAdjustments,
+    loadUsers,
+  ]);
+
+  // Auto-refresh fresh API data whenever the user navigates to or clicks any page
+  useEffect(() => {
+    if (!userId || !userRole || userRole === 'DEFAULT') return;
+    const path = location.pathname;
+    const isManagerOrOwner = userRole === 'OWNER' || userRole === 'MANAGER';
+    const isOwner = userRole === 'OWNER';
+
+    if (isOwner) {
+      fetchUnreadCount();
+    }
+
+    if (path === '/') {
+      fetchDashboardSummary();
+      fetchBilling();
+      fetchCategories();
+      if (isManagerOrOwner) {
+        fetchExpenses();
+        fetchPurchases();
+        fetchCustomers();
+        fetchVendors();
+        fetchNotes();
+      }
+      if (isOwner) fetchLedger();
+    } else if (path === '/billing') {
+      fetchBilling();
+      if (isManagerOrOwner) {
+        fetchExpenses();
+        fetchCustomers();
+        fetchCustomerSales();
+        fetchCustomerPayments();
+      }
+    } else if (path === '/expenses') {
+      fetchExpenses();
+      fetchCategories();
+    } else if (path === '/purchases') {
+      fetchPurchases();
+      fetchVendors();
+      fetchVendorTypes();
+    } else if (path === '/vendors' || path.startsWith('/vendors/')) {
+      fetchVendors();
+      fetchVendorPayments();
+      fetchVendorTypes();
+      fetchPurchases();
+    } else if (path === '/customers' || path.startsWith('/customers/')) {
+      fetchCustomers();
+      fetchCustomerSales();
+      fetchCustomerPayments();
+    } else if (path === '/cashflow' && isOwner) {
+      fetchLedger();
+      fetchAdjustments();
+    } else if (path === '/staff' || path.startsWith('/staff/')) {
+      fetchStaff();
+      fetchDesignations();
+      fetchAdvances();
+      fetchAttendance();
+      fetchSalaries();
+    } else if (path === '/attendance') {
+      fetchAttendance();
+      fetchStaff();
+    } else if (path === '/salary') {
+      fetchSalaries();
+      fetchStaff();
+      fetchAttendance();
+      fetchAdvances();
+    } else if (path === '/notes') {
+      fetchNotes();
+      loadAssignees();
+    } else if (path === '/reports' && isOwner) {
+      fetchBilling();
+      fetchExpenses();
+      fetchPurchases();
+      fetchSalaries();
+      fetchLedger();
+    } else if (path === '/settings' && isOwner) {
+      loadUsers();
+      fetchCategories();
+      fetchDesignations();
+      fetchVendorTypes();
+    }
+  }, [
+    location.pathname,
+    location.key,
+    userId,
+    userRole,
+    fetchUnreadCount,
+    fetchDashboardSummary,
+    fetchBilling,
+    fetchCategories,
+    fetchExpenses,
+    fetchPurchases,
+    fetchVendors,
+    fetchVendorPayments,
+    fetchVendorTypes,
+    fetchCustomers,
+    fetchCustomerSales,
+    fetchCustomerPayments,
+    fetchLedger,
+    fetchAdjustments,
+    fetchStaff,
+    fetchDesignations,
+    fetchAdvances,
+    fetchAttendance,
+    fetchSalaries,
+    fetchNotes,
+    loadAssignees,
     loadUsers,
   ]);
 

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import AppRouter from './routes/AppRouter';
+import { OfflineScreen } from './components/OfflineScreen';
 import { appConfig } from './utils/appConfig';
 
 function App() {
@@ -47,6 +48,7 @@ function App() {
   return (
     <BrowserRouter>
       <AppRouter />
+      <OfflineScreen />
     </BrowserRouter>
   );
 }

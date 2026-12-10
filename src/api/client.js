@@ -25,10 +25,16 @@ client.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response interceptor to handle token refresh on 401
+// Response interceptor to handle token refresh on 401 and broadcast network connectivity
 client.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    window.dispatchEvent(new Event('ak-network-ok'));
+    return response;
+  },
   async (error) => {
+    if (!error.response && error.code !== 'ERR_CANCELED') {
+      window.dispatchEvent(new Event('ak-network-error'));
+    }
     const originalRequest = error.config;
     const reqUrl = originalRequest?.url || '';
     const isAuthEndpoint = reqUrl.includes('auth/login/') || reqUrl.includes('auth/token/refresh/');
